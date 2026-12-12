@@ -1,0 +1,10 @@
+# Godot
+.godot/
+*.import.tmp
+# Build e strumenti esterni (esclusi dalla scansione con .gdignore)
+build/*
+!build/.gdignore
+tools/*
+!tools/.gdignore
+# Anteprime di sviluppo
+docs/screenshots/_*
