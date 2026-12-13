@@ -66,6 +66,9 @@ func compute(s: GameState = null) -> Dictionary:
 		cooling_w += float(content.cooling[str(u["kind"])]["watts"])
 	if s.tripped or outage:
 		cooling_w = 0.0
+	if s.ops.efficiency >= 2:
+		cooling_w *= 0.85
+	var lab := 0.0
 	var watts := float(place["base_load_w"]) + cooling_w
 	var peak_watts := watts
 	var zones_m: Array = []
@@ -87,8 +90,13 @@ func compute(s: GameState = null) -> Dictionary:
 		var fcpu := 1.0 if req <= 0.0 else minf(1.0, cap / req)
 		var w := 0.0
 		if powered[hid]:
-			w = float(model["w_base"]) * float(prof["base_mult"]) + float(model["w_dynamic"]) * minf(1.0, minf(req / float(model["cpu"]), limit * thermal))
-			peak_watts += float(model["w_base"]) * float(prof["base_mult"]) + float(model["w_dynamic"]) * minf(1.0, minf(float(hm["cpu_peak"]) / float(model["cpu"]), limit * thermal))
+			var research := maxf(0,cap-req) * float(s.ops.research)/100.0 if s.site == "dc" else 0.0
+			lab += research
+			req += research
+			hm.cpu_req = req
+			var dynamic := float(model.w_dynamic) * (0.9 if s.ops.efficiency >= 1 else 1.0)
+			w = float(model["w_base"]) * float(prof["base_mult"]) + dynamic * minf(1.0, minf(req / float(model["cpu"]), limit * thermal))
+			peak_watts += float(model["w_base"]) * float(prof["base_mult"]) + dynamic * minf(1.0, minf(float(hm["cpu_peak"]) / float(model["cpu"]), limit * thermal))
 		hm["on"] = powered[hid]
 		hm["watts"] = w
 		hm["cpu_cap"] = cap
@@ -140,7 +148,7 @@ func compute(s: GameState = null) -> Dictionary:
 			fee += float(content.economy.staff[role])
 	var rent := float(place["rent"]) if charging and not s.rent_relief else 0.0
 	return {
-		"watts": watts,
+		"research":lab, "watts": watts,
 		"limit": s.power_limit_w,
 		"peak_watts": maxf(watts, peak_watts),
 		"overload": watts > s.power_limit_w + EPS,
@@ -647,6 +655,12 @@ func step() -> void:
 		_log(state, "insolvent", {})
 		_commit_events()
 		return
+	if m.research > 0:
+		state.ops.progress += float(m.research)
+		var unit := float(content.economy.research.unit)
+		while state.ops.progress >= unit:
+			state.ops.progress -= unit
+			state.ops.points += 1
 	state.balance += delta
 	state.stats["revenue"] = float(state.stats["revenue"]) + float(m["revenue"]) / 60.0
 	state.stats["energy"] = float(state.stats["energy"]) + float(m["energy"]) / 60.0
@@ -1529,7 +1543,8 @@ func service_cost(h: Dictionary) -> float:
 
 
 func service_time(h: Dictionary) -> int:
-	return int(content.wear["repair_s"]) if bool(h["broken"]) or bool(h["starter"]) else int(content.wear["service_s"])
+	var normal := int(content.wear["repair_s"]) if bool(h["broken"]) or bool(h["starter"]) else int(content.wear["service_s"])
+	return ceili(normal * 0.5) if state.ops.operations >= 2 else normal
 
 
 func _apply_service(s: GameState, hid: String) -> Dictionary:
@@ -1904,6 +1919,22 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 				if threshold < (76 if key == "eco" else 1) or threshold > 100 or priority < 1 or priority > 9 or not is_finite(budget) or budget < 0:
 					return _fail("err.invalid")
 				a.rules[key] = {"threshold":threshold,"priority":priority,"budget":budget,"seconds":0}
+		"research":
+			var percent := int(cmd.get("value",-1))
+			if s.site != "dc" or percent < 0 or percent > 100:
+				return _fail("err.needs")
+			a.research = percent
+		"tech":
+			var branch := str(cmd.get("branch",""))
+			if s.site != "dc" or branch not in ["efficiency","continuity","operations"] or a[branch] >= 2:
+				return _fail("err.needs")
+			var cost := int(content.economy.research.costs[a[branch]])
+			if a.points < cost:
+				return _fail("err.points")
+			a.points -= cost
+			a[branch] += 1
+			if a.efficiency + a.operations + a.continuity == 6:
+				a.research = 0
 		"staff":
 			var role := str(cmd.get("role",""))
 			if not content.economy.staff.has(role) or a.leaving.has(role):

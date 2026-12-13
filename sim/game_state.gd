@@ -53,7 +53,7 @@ var ads_day: int = 0
 var incident: Dictionary = {}
 var incident_next: int = -1
 static func initial_ops() -> Dictionary:
-	return {"ups":false,"charge":0.0,"protected":[], "rules":{},"decisions":[], "tech":false,"operator":false,"queue":[],"leaving":[],"revision":0}
+	return {"ups":false,"charge":0.0,"protected":[], "rules":{},"decisions":[], "research":0,"points":0,"progress":0.0,"efficiency":0,"continuity":0,"operations":0, "tech":false,"operator":false,"queue":[],"leaving":[],"revision":0}
 
 
 var ops := initial_ops()

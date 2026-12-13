@@ -2,6 +2,7 @@
   "content_version": 3,
   "economy": {
     "ups": {"price":600,"watts":1000,"duration":30,"recharge":120},
+    "research": {"unit":600, "costs":[3,8]},
     "staff": {"tech": 6, "operator": 9},
     "start_balance": 60,
     "energy_cr_per_w_min": 0.02,

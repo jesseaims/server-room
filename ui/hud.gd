@@ -1882,9 +1882,10 @@ func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 		v.add_child(_kv(Loc.t("sla.required"), _required_text(float(o["required"]))))
 		v.add_child(_kv(Loc.t("sla.penalty"), Loc.cr(game.sim.penalty_of(o))))
 	if posted:
-		var f: Dictionary = game.sim.forecast({"type": "sign", "offer": oid, "host": hid})
+		var daily: bool = st.ops.operations >= 1
+		var f: Dictionary = game.sim.forecast({"type": "sign", "offer": oid, "host": hid},game.sim.day_len() if daily else 60)
 		if bool(f["ok"]):
-			v.add_child(_kv(Loc.t("offer.in_60"), Loc.signed_cr(float(f["delta"]))))
+			v.add_child(_kv(Loc.t("offer.in_day" if daily else "offer.in_60"), Loc.signed_cr(float(f["delta"]))))
 	if job:
 		v.add_child(_amount(Loc.num(float(o["pay"]), 0), Loc.t("job.unit"))["node"])
 	else:

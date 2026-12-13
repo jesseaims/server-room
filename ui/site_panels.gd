@@ -366,6 +366,8 @@ func operations() -> void:
 	hud._set_head("room", Loc.t("ops.title"))
 	ups_panel(body)
 	rules_panel(body)
+	if s.site == "dc":
+		research_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
@@ -428,3 +430,36 @@ func rules_panel(body: VBoxContainer) -> void:
 		body.add_child(hud._section(Loc.t("auto.log")))
 		for entry in a.decisions:
 			body.add_child(hud._para(Loc.t("auto.row",{"s":entry.tick,"h":entry.host,"r":Loc.t("auto.%s" % entry.key),"p":Loc.cr(entry.cost)})))
+
+
+func research_panel(body: VBoxContainer) -> void:
+	var sim := _sim()
+	var s := sim.state
+	body.add_child(hud._section(Loc.t("lab.title")))
+	if s.ops.efficiency + s.ops.operations + s.ops.continuity == 6:
+		body.add_child(hud._para(Loc.t("lab.done")))
+		return
+	var note := hud._para("")
+	body.add_child(note)
+	hud._live.append(func(m: Dictionary) -> void:
+		note.text = Loc.t("lab.points",{"n":s.ops.points,"p":Loc.num(s.ops.progress),"u":Loc.num(m.research,1)}))
+	var title := hud._para(Loc.t("lab.cpu",{"n":s.ops.research}))
+	body.add_child(title)
+	var slider := HSlider.new()
+	slider.value = s.ops.research
+	slider.step = 5
+	slider.custom_minimum_size.y = hud.px(36)
+	slider.value_changed.connect(func(v: float) -> void: title.text = Loc.t("lab.cpu",{"n":int(v)}))
+	slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			hud.game.run({"type":"ops","action":"research","value":int(slider.value)}))
+	slider.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.is_pressed():
+			hud.game.call_deferred("run",{"type":"ops","action":"research","value":int(slider.value)}))
+	body.add_child(slider)
+	for branch in ["efficiency","continuity","operations"]:
+		var level := int(s.ops[branch])
+		if level < 2:
+			var title_text := Loc.t("lab.%s%d" % [branch,level+1])
+			var cost := int(sim.content.economy.research.costs[level])
+			action(body,Loc.t("lab.unlock",{"t":title_text,"p":cost}),{"type":"ops","action":"tech","branch":branch})

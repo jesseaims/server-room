@@ -673,5 +673,18 @@
   "auto.stop": "Disattiva",
   "auto.log": "Ultime decisioni",
   "auto.normal": "Ritorno sotto il 75% per 15 s",
-  "auto.row": "{s} s · {h} · {r} · {p}"
+  "auto.row": "{s} s · {h} · {r} · {p}",
+  "lab.title": "Laboratorio",
+  "lab.cpu": "CPU libera alla ricerca · {n}%",
+  "lab.points": "{n} punti · {p}/600 CPU·s · carico {u} CPU",
+  "lab.efficiency1": "Efficienza I · −10% W dinamici",
+  "lab.efficiency2": "Efficienza II · −15% W clima",
+  "lab.continuity1": "Continuità I · replica locale",
+  "lab.continuity2": "Continuità II · replica tra sedi",
+  "lab.operations1": "Operazioni I · stima giornaliera",
+  "lab.operations2": "Operazioni II · interventi più rapidi",
+  "lab.unlock": "{t} · {p} pt",
+  "lab.done": "Programma completato",
+  "err.points": "Punti ricerca insufficienti. Aumenta la CPU assegnata.",
+  "offer.in_day": "Stima in un giorno"
 }

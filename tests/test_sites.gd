@@ -483,3 +483,23 @@ func test_priority() -> void:
 	s.host("h1").wear = 90
 	sim.step()
 	check(s.host("h1").profile == "eco" and s.host("h1").work.is_empty(),"priorità Eco e blocco sulla stessa macchina")
+
+
+func test_research() -> void:
+	var sim := datacenter(content)
+	var s := sim.state
+	var before := sim.compute()
+	ok(sim,{"type":"ops","action":"research","value":100})
+	var m := sim.compute()
+	check(m.watts > before.watts and m.revenue == before.revenue,"ricerca subordinata")
+	steps(sim,60)
+	check(s.ops.points >= 3,"punti dalla CPU libera")
+	ok(sim,{"type":"ops","action":"tech","branch":"continuity"})
+	eq(s.ops.continuity,1,"replica prima dei critici")
+	s.ops.points = 30
+	for branch in ["efficiency","operations","continuity"]:
+		while s.ops[branch] < 2:
+			if not sim.execute({"type":"ops","action":"tech","branch":branch}).ok:
+				break
+	eq(s.ops.research,0,"arresto ricerca")
+	eq(sim.service_time(s.host("h2")),8,"tempo dimezzato")
