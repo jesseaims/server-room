@@ -375,6 +375,8 @@ func operations() -> void:
 		research_panel(body)
 	if s.site == "dc":
 		region_panel(body)
+	if s.ops.regional:
+		final_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
@@ -488,3 +490,31 @@ func region_panel(body: VBoxContainer) -> void:
 		note.text = Loc.t("reg.local",{"p":Loc.cr(m.margin-m.remote_margin)})+"\n"+Loc.t("reg.used",{"n":n,"w":Loc.num(m.remote_w),"b":Loc.num(m.remote_net),"p":Loc.cr(m.remote_margin)}))
 	for item in ["node_standard","node_archive","node_compute"]:
 		action(body,Loc.t("reg.buy",{"i":Loc.t("item.%s.name" % item),"p":Loc.cr(sim.price_of(item),0)}),{"type":"ops","action":"remote","item":item})
+
+
+func final_panel(body: VBoxContainer) -> void:
+	var sim := _sim()
+	var s := sim.state
+	body.add_child(hud._section(Loc.t("final.title")))
+	if s.ops.result != "":
+		body.add_child(hud._para(Loc.t("final.%s" % s.ops.result)))
+	if s.ops.won:
+		return
+	body.add_child(hud._para(Loc.t("final.note")))
+	for c in s.contracts:
+		if c.get("tier","") == "critical" and not sim.is_remote(s,c.host) and c.has("standby"):
+			if sim.is_remote(s,c.standby):
+				action(body,Loc.t("final.go",{"c":hud.game.offer_name(c.offer)}),{"type":"move","contract":c.id,"host":c.standby})
+			elif s.ops.continuity >= 2:
+				action(body,hud.game.offer_name(c.offer)+" · "+Loc.t("reg.send"),{"type":"ops","action":"geo","contract":c.id})
+	var note := hud._para("")
+	body.add_child(note)
+	if s.ops.finale.is_empty():
+		body.add_child(hud._btn(Loc.t("final.try"),"","",func() -> void: note.text = Loc.t("final.%s" % sim.trial())))
+		action(body,Loc.t("final.start"),{"type":"ops","action":"finale"})
+	else:
+		hud._live.append(func(_m: Dictionary) -> void:
+			if not s.ops.finale.is_empty():
+				var elapsed := s.tick-int(s.ops.finale.start)
+				var stage := "dark" if sim.external_outage(s) else ("soon" if elapsed < 60 else "back")
+				note.text = Loc.t("final.running",{"t":elapsed,"stage":Loc.t("final.%s" % stage)}))

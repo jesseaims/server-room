@@ -665,7 +665,8 @@ func step() -> void:
 	if state.site != "camera":
 		_step_works(state)
 		_step_migrations(state)
-		_step_incident(state)
+		if state.ops.finale.is_empty():
+			_step_incident(state)
 		_staff_step(state)
 		if not state.ops.rules.is_empty() or state.ops.get("eco",false):
 			_rules_step(state)
@@ -722,6 +723,8 @@ func step() -> void:
 		state.stats["first_credit"] = true
 		_log(state, "first_credit", {"amount": delta})
 	_step_heat(state, m)
+	if not state.ops.finale.is_empty():
+		_final_step(state,m)
 	_step_contracts(state, m)
 	if state.ops.continuity > 0:
 		for c in state.contracts:
@@ -1690,6 +1693,11 @@ func next_goal() -> Dictionary:
 		if float(r["reputation"]["have"]) + EPS < float(r["reputation"]["need"]):
 			return {"key": "reputation", "have": float(r["reputation"]["have"]), "need": float(r["reputation"]["need"])}
 		return {"key": "site_" + str(r["site"]), "have": minf(st.balance, float(r["price"])), "need": float(r["price"])}
+	if st.site == "dc":
+		var key := "critical" if st.ops.continuity > 0 else "research"
+		if st.ops.regional:
+			key = "free" if st.ops.won else "final"
+		return {"key":key,"have":minf(2,st.ops.completed),"need":2.0}
 	var full := 0
 	for k in st.racks:
 		if SiteRules.used_units(content, st, str(k["id"])) > 0:
@@ -2037,6 +2045,19 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 				s.hosts.append(node)
 			s.balance -= price
 			_book(s,"purchases",price)
+		"finale":
+			if not a.regional or a.won or not a.finale.is_empty() or not s.incident.is_empty():
+				return _fail("err.final")
+			var totals := {}
+			for c in s.contracts:
+				if c.get("tier","") == "critical" and c.state == "active" and c.has("standby"):
+					totals[c.id] = 0.0
+					if totals.size() == int(content.economy.finale.clients):
+						break
+			if totals.size() < int(content.economy.finale.clients):
+				return _fail("err.final")
+			a.finale = {"start":s.tick,"totals":totals}
+			a.result = ""
 		"staff":
 			var role := str(cmd.get("role",""))
 			if not content.economy.staff.has(role) or a.leaving.has(role):
@@ -2116,6 +2137,9 @@ func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
 
 
 func external_outage(s: GameState) -> bool:
+	if not s.ops.finale.is_empty():
+		var elapsed := s.tick - int(s.ops.finale.start) - int(content.economy.finale.notice)
+		return elapsed >= 0 and elapsed < int(content.economy.finale.duration)
 	return incident_active(s,"outage")
 
 
@@ -2224,3 +2248,27 @@ func reserve(s: GameState, c: Dictionary, requested: String = "") -> bool:
 	if original != "":
 		c.standby = original
 	return false
+
+
+func _final_step(s: GameState, m: Dictionary) -> void:
+	var f: Dictionary = s.ops.finale
+	for id in f.totals:
+		f.totals[id] += float(m.contracts.get(id,{}).get("quality",0))
+	if s.tick - int(f.start) < day_len():
+		return
+	s.ops.won = float(f.totals.values().min()) + EPS >= day_len() * float(content.economy.finale.quality)
+	s.ops.result = "won" if s.ops.won else "lost"
+	s.ops.finale = {}
+	s.ops.revision += 1
+	_log(s,s.ops.result,{})
+
+
+func trial() -> String:
+	var sim := Simulation.new(content,state.duplicate_state())
+	if not sim.execute({"type":"ops","action":"finale"}).ok:
+		return "invalid"
+	for i in day_len():
+		sim.step()
+		if sim.state.insolvent:
+			return "lost"
+	return sim.state.ops.result if sim.state.ops.result != "" else "lost"

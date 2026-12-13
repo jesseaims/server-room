@@ -548,3 +548,38 @@ func test_region() -> void:
 	eq(s.balance,43800.0,"accesso e nodo")
 	var copy := s.duplicate_state()
 	check(copy.ops.regional and copy.host(id).remote,"sedi al caricamento")
+
+
+static func challenge(c: Content) -> Simulation:
+	var sim := datacenter(c)
+	var s := sim.state
+	s.balance = 80000
+	s.ops.completed = 2
+	s.ops.continuity = 2
+	sim.execute({"type":"ops","action":"regional"})
+	sim.execute({"type":"ops","action":"remote","item":"node_compute"})
+	for i in 3:
+		var id := "forum_1#%d" % (901+i)
+		s.board.append({"id":id,"tier":"critical","service":"forum","days":3,"required":0.995,"pay":64.0,"expires":600,"pinned":false})
+		sim.execute({"type":"sign","host":"h3","offer":id})
+		sim.execute({"type":"ops","action":"geo","contract":s.contracts.back().id})
+	return sim
+
+
+func test_finale() -> void:
+	var sim := challenge(content)
+	var s := sim.state
+	var hash_before := s.fingerprint()
+	eq(sim.trial(),"lost","cinque secondi non bastano")
+	eq(s.fingerprint(),hash_before,"prova isolata")
+	ok(sim,{"type":"ops","action":"finale"})
+	steps(sim,20)
+	for c in s.contracts.duplicate():
+		if c.get("tier","") == "critical":
+			ok(sim,{"type":"move","contract":c.id,"host":c.standby})
+	steps(sim,40)
+	check(sim.external_outage(s),"inizio blackout")
+	steps(sim,90)
+	check(not sim.external_outage(s),"fine blackout")
+	steps(sim,450)
+	check(s.ops.won and s.ops.finale.is_empty(),"vittoria con migrazione")
