@@ -547,7 +547,9 @@ func _build_zones() -> void:
 			_box(Vector3(0.022, 0.006, sz.y), 0.002, mat, c + Vector3(s * sz.x * 0.5, 0.004, 0))
 		var label := Label3D.new()
 		label.text = String.chr(65 + i)
-		label.font_size = 56
+		label.font_size = 78
+		label.pixel_size = 0.005
+		label.modulate = Color(0.95,0.98,1.0)
 		label.rotation.x = -PI / 2
 		label.position = c + Vector3(0, 0.025, sz.y * 0.42)
 		_root.add_child(label)

@@ -298,8 +298,11 @@ func _advanced(sim: Simulation, bought: Array) -> void:
 	var a := s.ops
 	if not a.tech and sim.execute({"type":"ops","action":"staff","role":"tech"}).ok:
 		bought.append("tecnico")
-	if s.ops.regional and not a.ups and s.balance >= 600 and sim.execute({"type":"ops","action":"ups"}).ok:
+	if s.site == "dc" and not a.ups and s.balance >= 600 and sim.execute({"type":"ops","action":"ups"}).ok:
 		bought.append("UPS")
+		for h in s.hosts:
+			if h.model == "node_compute" and sim.execute({"type":"ops","action":"assign","host":h.id}).ok:
+				break
 	if strategy == "espansiva" and not a.operator and s.balance > 8000 and sim.execute({"type":"ops","action":"staff","role":"operator"}).ok:
 		bought.append("operatore")
 	if a.continuity < 2 or a.efficiency < 2 or a.operations < 2:
@@ -317,13 +320,13 @@ func _advanced(sim: Simulation, bought: Array) -> void:
 	if a.regional and not s.hosts.any(func(h: Dictionary) -> bool: return h.get("remote",false)):
 		if sim.execute({"type":"ops","action":"remote","item":"node_compute"}).ok:
 			bought.append("nodo remoto")
-	if a.regional and a.continuity == 2:
+	if s.ops.regional and s.ops.continuity == 2 and s.hosts.any(func(h: Dictionary) -> bool: return h.get("remote",false)):
 		for c in critical:
 			if not sim.is_remote(s,c.host) and not sim.is_remote(s,c.standby):
 				sim.execute({"type":"ops","action":"geo","contract":c.id})
 		if critical.size() >= 3 and a.finale.is_empty() and s.incident.is_empty():
 			sim.execute({"type":"ops","action":"finale"})
-		if not a.finale.is_empty():
+		if not s.ops.finale.is_empty():
 			for c in s.contracts.duplicate():
 				if c.has("standby") and sim.is_remote(s,c.standby):
 					sim.execute({"type":"move","contract":c.id,"host":c.standby})
@@ -348,12 +351,28 @@ func _advanced(sim: Simulation, bought: Array) -> void:
 				if sim.execute({"type":"buy","item":"node_standard","rack":racks[0].id}).ok:
 					bought.append("node_standard")
 				return
+	# Durante i tre giorni di verifica continua a cercare commesse e coprire i premium.
+	if critical.size() >= 3 and not a.regional and s.balance > 12000:
+		if sim.ads_today(s) < 2 and s.tick % 300 == 0:
+			if sim.execute({"type":"buy","item":"ad"}).ok:
+				bought.append("annuncio")
+		if s.tick % 60 == 0:
+			for offer in s.board.duplicate():
+				if offer.tier in ["job","premium"] and _sign(sim,offer.id).is_empty():
+					break
 	if a.continuity > 0 and s.tick % 60 == 0:
 		for c in s.contracts:
 			if c.get("tier","") == "premium" and not c.has("standby"):
 				if sim.execute({"type":"ops","action":"replica","contract":c.id}).ok:
 					break
 	var want := 7 if strategy == "espansiva" else 5
+	if critical.size() >= 3 and s.balance > 20000:
+		var snap := sim.compute()
+		var free := 0.0
+		for x in snap.hosts.values():
+			free += maxf(0,float(x.cpu_cap)-float(x.cpu_peak))
+		if free < 80:
+			want += 1
 	if s.hosts.filter(func(h: Dictionary) -> bool: return h.model == "node_compute").size() < want:
 		if s.balance >= 6000 and sim.execute({"type":"buy","item":"node_compute"}).ok:
 			bought.append("node_compute")

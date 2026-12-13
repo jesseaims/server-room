@@ -723,5 +723,8 @@
   "goal.critical": "Concludi due contratti critici",
   "goal.critical_sub": "Apri la sede regionale da Gestione avanzata.",
   "goal.final": "Supera la prova di continuità",
-  "goal.final_sub": "Stanza → Gestione avanzata. Prepara tre critici."
+  "goal.final_sub": "Stanza → Gestione avanzata. Prepara tre critici.",
+  "lab.apply": "Applica quota CPU",
+  "zone.predicted": "A regime la CPU scenderà al 70%. Riduci il carico o aumenta la dissipazione.",
+  "auto.need_operator": "La regola resta in attesa finché non assumi un operatore."
 }

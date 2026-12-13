@@ -154,8 +154,10 @@ func zone(zone_i: int, m: Dictionary) -> void:
 		var key := "zone.ok"
 		if target >= float(c.heat["halt"]):
 			key = "zone.halt"
-		elif target >= float(c.heat["throttle"]) or (mm["hosts"] as Dictionary).values().any(func(x: Dictionary) -> bool: return int(x["zone"]) == zone_i and bool(x["throttled"])):
+		elif (mm["hosts"] as Dictionary).values().any(func(x: Dictionary) -> bool: return int(x["zone"]) == zone_i and bool(x["throttled"])):
 			key = "zone.slow"
+		elif target >= float(c.heat.throttle):
+			key = "zone.predicted"
 		elif target >= float(c.heat["warn"]):
 			key = "zone.warm"
 		var col := temp_color(target, c)
@@ -359,6 +361,7 @@ func host_picker(current: String, exclude: String, cb: Callable) -> Control:
 
 func action(body: VBoxContainer, title: String, cmd: Dictionary) -> Button:
 	var b := hud._btn(title, "", "", func() -> void: hud.game.run(cmd))
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(b)
 	return b
 
@@ -378,7 +381,7 @@ func operations() -> void:
 	rules_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
-		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
+		var title := Loc.t("ops.%s" % role, {"p":Loc.num(_content().economy.staff[role])})
 		body.add_child(hud._para(title))
 		if a.leaving.has(role):
 			body.add_child(hud._para(Loc.t("ops.leaving")))
@@ -399,7 +402,7 @@ func ups_panel(body: VBoxContainer) -> void:
 	body.add_child(hud._section(Loc.t("ops.ups")))
 	body.add_child(hud._para(Loc.t("ops.ups_note")))
 	if not s.ops.ups:
-		action(body,Loc.t("ops.buyups",{"p":sim.content.economy.ups.price}),{"type":"ops","action":"ups"})
+		action(body,Loc.t("ops.buyups",{"p":Loc.num(sim.content.economy.ups.price)}),{"type":"ops","action":"ups"})
 		return
 	var note := hud._para("")
 	body.add_child(note)
@@ -432,6 +435,8 @@ func rules_panel(body: VBoxContainer) -> void:
 		var cmd := {"type":"ops","action":"rule","key":key}
 		body.add_child(hud._btn(Loc.t("auto.save"),"","",func() -> void:
 			hud.game.run(cmd.merged({"threshold":fields[0].value,"priority":fields[1].value,"budget":fields[2].value}))))
+		if key == "quality" and not a.operator:
+			body.add_child(hud._para(Loc.t("auto.need_operator")))
 		if not rule.is_empty():
 			action(body,Loc.t("auto.stop"),cmd.merged({"remove":true}))
 	if not a.decisions.is_empty():
@@ -458,13 +463,9 @@ func research_panel(body: VBoxContainer) -> void:
 	slider.step = 5
 	slider.custom_minimum_size.y = hud.px(36)
 	slider.value_changed.connect(func(v: float) -> void: title.text = Loc.t("lab.cpu",{"n":int(v)}))
-	slider.drag_ended.connect(func(changed: bool) -> void:
-		if changed:
-			hud.game.run({"type":"ops","action":"research","value":int(slider.value)}))
-	slider.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventKey and e.is_pressed():
-			hud.game.call_deferred("run",{"type":"ops","action":"research","value":int(slider.value)}))
 	body.add_child(slider)
+	body.add_child(hud._btn(Loc.t("lab.apply"),"","",func() -> void:
+		hud.game.run({"type":"ops","action":"research","value":int(slider.value)})))
 	for branch in ["efficiency","continuity","operations"]:
 		var level := int(s.ops[branch])
 		if level < 2:

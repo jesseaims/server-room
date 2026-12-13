@@ -831,7 +831,7 @@ func _step_incident(s: GameState) -> void:
 	rng.seed = s.rng_seed
 	rng.state = s.rng_state
 	var kinds: Array = rules["kinds"].duplicate()
-	if s.ops.ups:
+	if s.site == "dc" and not s.ops.finale and s.ops.regional:
 		kinds.append("outage")
 	var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
 	s.rng_state = rng.state
@@ -1751,7 +1751,8 @@ func _trip(watts: float, host_id: String, safe: Dictionary) -> void:
 	state.trip_host = host_id
 	state.safe_config = safe
 	for h in state.hosts:
-		h["on"] = false
+		if not h.get("remote",false):
+			h["on"] = false
 	if state.speed > 0:
 		state.resume_speed = state.speed
 		# Fuori dalla camera il tempo non si ferma, ma rallenta per lasciar reagire.
@@ -1768,6 +1769,8 @@ func _cmd_restore_safe() -> Dictionary:
 	for sh in safe.get("hosts", []):
 		by_id[str(sh["id"])] = sh
 	for h in state.hosts:
+		if h.get("remote",false):
+			continue
 		var sh: Dictionary = by_id.get(str(h["id"]), {})
 		h["on"] = bool(sh.get("on", false))
 		h["profile"] = str(sh.get("profile", h["profile"]))
@@ -1781,7 +1784,8 @@ func _cmd_restore_safe() -> Dictionary:
 		for i in range(state.hosts.size() - 1, -1, -1):
 			if float(compute()["peak_watts"]) <= state.power_limit_w + EPS:
 				break
-			state.hosts[i]["on"] = false
+			if not state.hosts[i].get("remote",false):
+				state.hosts[i]["on"] = false
 	state.safe_config = {}
 	state.speed = maxi(1, state.resume_speed) if state.clock_started else 0
 	_log(state, "restored", {})
@@ -1856,6 +1860,14 @@ func minimal_restart_plan() -> Dictionary:
 
 
 func _minimal_restart_apply(s: GameState) -> Dictionary:
+	s.ops.queue.clear()
+	s.ops.tech = false
+	s.ops.operator = false
+	s.ops.leaving.clear()
+	s.ops.rules.clear()
+	s.ops.research = 0
+	s.ops.finale = {}
+	s.ops.revision += 1
 	var off: Array = []
 	var closed: Array = []
 	for h in s.hosts:
@@ -1888,7 +1900,7 @@ func _minimal_restart_apply(s: GameState) -> Dictionary:
 	else:
 		keep["host"] = "h1"
 		keep["state"] = "active"
-		for k in ["mig", "group", "group_n", "part"]:
+		for k in ["mig", "group", "group_n", "part","standby","down"]:
 			keep.erase(k)
 		forum = str(keep["offer"])
 	return {"hosts_off": off, "closed": closed, "forum": forum}
@@ -2106,7 +2118,7 @@ func _staff_step(s: GameState) -> void:
 			h.work.staff = true
 			a.queue.pop_front()
 			a.revision += 1
-	if a.operator and not a.rules.has("quality") and s.tick % 30 == 0 and not _busy(s,"operator"):
+	if a.operator and not a.leaving.has("operator") and not a.rules.has("quality") and s.tick % 30 == 0 and not _busy(s,"operator"):
 		var m := compute(s)
 		for c in s.contracts:
 			if s.tick >= int(s.host(c.host).get("locked",0)) and not c.has("mig") and c.state == "active" and m.contracts[c.id].quality < 0.95 and _auto_move(s,c,m):
@@ -2191,7 +2203,7 @@ func _rules_step(s: GameState) -> void:
 					r.budget -= cost
 					_decision(s,h,key,cost)
 					break
-			if key == "quality" and a.operator and not _busy(s,"operator"):
+			if key == "quality" and a.operator and not a.leaving.has("operator") and not _busy(s,"operator"):
 				for c in s.contracts:
 					if c.host != h.id or c.has("mig") or c.state != "active":
 						continue
@@ -2240,6 +2252,13 @@ func reserve(s: GameState, c: Dictionary, requested: String = "") -> bool:
 		var b: Dictionary = m.hosts[h.id]
 		var svc: Dictionary = content.services[c.service]
 		if float(b.cpu_req)+float(svc.cpu) > float(b.cpu_cap)+EPS:
+			continue
+		var projected := s.duplicate_state()
+		var moved := projected.contract(c.id)
+		moved.host = h.id
+		moved.standby = c.host
+		var full := compute(projected)
+		if full.contracts[c.id].quality < 0.995 or full.overload:
 			continue
 		c.standby = h.id
 		c.down = 0

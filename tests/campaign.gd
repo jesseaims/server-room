@@ -20,7 +20,7 @@ func _init() -> void:
 		var r := player.run(sim, 14400)
 		var log: Array = r["log"]
 		r.erase("log")
-		print(r, "  ", Time.get_ticks_msec() - t0, " ms")
+		print("seme ",seed_v," ",r, "  ", Time.get_ticks_msec() - t0, " ms")
 		if OS.get_cmdline_user_args().has("--log"):
 			print("\n".join(log))
 			_explain(c, sim)

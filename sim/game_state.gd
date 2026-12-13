@@ -184,8 +184,15 @@ static func validate_dict(d: Variant) -> String:
 	for c in dict["contracts"]:
 		if typeof(c) != TYPE_DICTIONARY or not c.has("id") or not c.has("service") or not c.has("host") or not c.has("state"):
 			return "contratto non valido"
+		if c.has("standby") and (c.standby == c.host or not ids.has(str(c.standby))):
+			return "riserva non valida"
 		if not ids.has(str(c["host"])):
 			return "contratto su macchina inesistente"
+	if typeof(dict.get("ops",{})) != TYPE_DICTIONARY:
+		return "gestione non valida"
+	for id in dict.get("ops",{}).get("protected",[]):
+		if not ids.has(str(id)):
+			return "assegnazione UPS non valida"
 	for k in ["board", "ledger", "racks", "cooling", "zones"]:
 		if dict.has(k) and typeof(dict[k]) != TYPE_ARRAY:
 			return "%s non valido" % k
