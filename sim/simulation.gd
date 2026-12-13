@@ -36,9 +36,10 @@ func compute(s: GameState = null) -> Dictionary:
 		s = state
 	var hosts_m := {}
 	var powered := {}
+	var outage := external_outage(s)
 	for h in s.hosts:
 		var hid: String = str(h["id"])
-		powered[hid] = bool(h["on"]) and not s.tripped and not bool(h["broken"]) and (h["work"] as Dictionary).is_empty()
+		powered[hid] = (not outage or (s.ops.charge > EPS and hid in s.ops.protected)) and bool(h["on"]) and not s.tripped and not bool(h["broken"]) and (h["work"] as Dictionary).is_empty()
 		hosts_m[hid] = {"cpu_req": 0.0, "ram_used": 0.0, "disk_used": 0.0, "net_req": 0.0, "cpu_peak": 0.0}
 	var net_demand := 0.0
 	var traffic := float(content.incidents["traffic_mult"]) if incident_active(s, "traffic") else 1.0
@@ -63,7 +64,7 @@ func compute(s: GameState = null) -> Dictionary:
 	var cooling_w := 0.0
 	for u in s.cooling:
 		cooling_w += float(content.cooling[str(u["kind"])]["watts"])
-	if s.tripped:
+	if s.tripped or outage:
 		cooling_w = 0.0
 	var watts := float(place["base_load_w"]) + cooling_w
 	var peak_watts := watts
@@ -71,7 +72,7 @@ func compute(s: GameState = null) -> Dictionary:
 	for z in s.zones:
 		zones_m.append({"t": float(z["t"]), "it": 0.0, "cooling": 0.0, "hot": bool(z["hot"])})
 	for u in s.cooling:
-		if int(u["zone"]) < zones_m.size() and not s.tripped:
+		if int(u["zone"]) < zones_m.size() and not s.tripped and not outage:
 			zones_m[int(u["zone"])]["cooling"] += float(content.cooling[str(u["kind"])]["dissipates"])
 	for h in s.hosts:
 		var hid: String = str(h["id"])
@@ -659,6 +660,13 @@ func step() -> void:
 	state.stats["best_margin"] = maxf(float(state.stats["best_margin"]), margin)
 	if int(m["serving"]) > 0:
 		state.stats["uptime_ticks"] = int(state.stats["uptime_ticks"]) + 1
+	if state.ops.ups:
+		var ups: Dictionary = content.economy.ups
+		if external_outage(state):
+			if not state.ops.protected.is_empty():
+				state.ops.charge = maxf(0,float(state.ops.charge)-1.0/float(ups.duration))
+		elif not state.tripped:
+			state.ops.charge = minf(1,float(state.ops.charge)+1.0/float(ups.recharge))
 	state.tick += 1
 	if not bool(state.stats.get("first_credit", false)) and float(m["revenue"]) > 0.0:
 		state.stats["first_credit"] = true
@@ -759,7 +767,9 @@ func _step_incident(s: GameState) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s.rng_seed
 	rng.state = s.rng_state
-	var kinds: Array = rules["kinds"]
+	var kinds: Array = rules["kinds"].duplicate()
+	if s.ops.ups:
+		kinds.append("outage")
 	var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
 	s.rng_state = rng.state
 	if kind == "rush":
@@ -1457,6 +1467,7 @@ func _apply_sell(s: GameState, id: String) -> Dictionary:
 				return _fail("err.has_data")
 		if not (s.host(id)["work"] as Dictionary).is_empty():
 			return _fail("err.working")
+		s.ops.protected.erase(id)
 		list = s.hosts
 		what = str(s.host(id)["model"])
 	elif not s.rack(id).is_empty():
@@ -1858,6 +1869,25 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 	var a := s.ops
 	var h := s.host(str(cmd.get("host","")))
 	match cmd.get("action",""):
+		"ups":
+			var price := float(content.economy.ups.price)
+			if a.ups:
+				return _fail("err.owned")
+			if s.balance < price:
+				return _fail("err.no_funds",{"missing":price-s.balance})
+			s.balance -= price
+			_book(s,"purchases",price)
+			a.ups = true
+			a.charge = 1.0
+		"assign":
+			if not a.ups or h.is_empty() or h.get("remote",false):
+				return _fail("err.invalid")
+			if a.protected.has(h.id):
+				a.protected.erase(h.id)
+			elif _ups_load(s) + _max_draw(h) <= float(content.economy.ups.watts):
+				a.protected.append(h.id)
+			else:
+				return _fail("err.ups")
 		"staff":
 			var role := str(cmd.get("role",""))
 			if not content.economy.staff.has(role) or a.leaving.has(role):
@@ -1932,3 +1962,19 @@ func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
 		return false
 	c.mig.staff = true
 	return true
+
+
+func external_outage(s: GameState) -> bool:
+	return incident_active(s,"outage")
+
+
+func _max_draw(h: Dictionary) -> float:
+	var model: Dictionary = content.machines[h.model]
+	return float(model.w_base) + float(model.w_dynamic)
+
+
+func _ups_load(s: GameState) -> float:
+	var total := 0.0
+	for id in s.ops.protected:
+		total += _max_draw(s.host(id))
+	return total

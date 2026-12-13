@@ -653,5 +653,15 @@
   "ops.note": "Autorizza gli interventi dalla scheda della macchina. Il costo è addebitato all’avvio. Se manca il saldo, la coda attende.",
   "ops.enqueue": "Autorizza il tecnico",
   "ops.dequeue": "Togli dalla coda",
-  "err.queued": "Rimuovi la macchina dalla coda del tecnico."
+  "err.queued": "Rimuovi la macchina dalla coda del tecnico.",
+  "ops.ups": "Gruppo di continuità",
+  "ops.buyups": "Acquista UPS · {p} cr",
+  "ops.ups_note": "Protegge 1.000 W per 30 s durante interruzioni esterne. Ricarica in 120 s. Conta la potenza massima. Il limite del contatore resta invariato.",
+  "ops.battery": "Autonomia {s} s · {w} W assegnati",
+  "ops.assign": "Proteggi {h} · {w} W",
+  "ops.release": "Scollega {h} · {w} W",
+  "err.ups": "Potenza massima oltre 1.000 W. Scollega una macchina.",
+  "incident.outage": "Interruzione esterna",
+  "incident.outage_soon": "Interruzione tra {t}. Verifica le assegnazioni UPS.",
+  "incident.outage_now": "Alimentazione interrotta per altri {t}."
 }

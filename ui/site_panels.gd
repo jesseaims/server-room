@@ -364,6 +364,7 @@ func operations() -> void:
 	var s := sim.state
 	var a := s.ops
 	hud._set_head("room", Loc.t("ops.title"))
+	ups_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
@@ -379,3 +380,20 @@ func operations() -> void:
 			if not h.is_empty():
 				action(body, Loc.t("ops.cancel",{"n":a.queue.find(id)+1,"h":hud.game.host_name(id),"p":Loc.cr(sim.service_cost(h))}),{"type":"ops","action":"queue","host":id})
 		body.add_child(hud._para(Loc.t("ops.note")))
+
+
+func ups_panel(body: VBoxContainer) -> void:
+	var sim := _sim()
+	var s := sim.state
+	body.add_child(hud._section(Loc.t("ops.ups")))
+	body.add_child(hud._para(Loc.t("ops.ups_note")))
+	if not s.ops.ups:
+		action(body,Loc.t("ops.buyups",{"p":sim.content.economy.ups.price}),{"type":"ops","action":"ups"})
+		return
+	var note := hud._para("")
+	body.add_child(note)
+	hud._live.append(func(_m: Dictionary) -> void:
+		note.text = Loc.t("ops.battery",{"s":Loc.num(float(s.ops.charge)*float(sim.content.economy.ups.duration)),"w":Loc.num(sim._ups_load(s))}))
+	for h in s.hosts:
+		if not h.get("remote",false):
+			action(body,Loc.t("ops.release" if h.id in s.ops.protected else "ops.assign",{"h":hud.game.host_name(h.id),"w":sim._max_draw(h)}),{"type":"ops","action":"assign","host":h.id})

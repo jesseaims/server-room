@@ -432,3 +432,19 @@ func test_staff() -> void:
 	d.schema_version = 3
 	s.apply_dict(d)
 	check(not s.ops.tech and s.ops.queue.is_empty(),"schema 3")
+
+
+func test_ups() -> void:
+	var sim := hall(content)
+	var s := sim.state
+	ok(sim,{"type":"ops","action":"ups"})
+	ok(sim,{"type":"ops","action":"assign","host":"h1"})
+	s.incident = {"kind":"outage","start":s.tick}
+	steps(sim,29)
+	check(sim.compute().hosts.h1.on and not sim.compute().hosts.h2.on,"protegge solo h1")
+	sim.step()
+	check(not sim.compute().hosts.h1.on,"autonomia esaurita")
+	s.incident = {}
+	steps(sim,120)
+	near(s.ops.charge,1,"ricarica")
+	eq(s.power_limit_w,5000.0,"contatore invariato")
