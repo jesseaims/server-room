@@ -891,7 +891,9 @@ func _run_capture() -> void:
 	var zoom_before := room.rig.zoom
 	await _wheel_at(hud.panel.get_global_rect().get_center())
 	var still := is_equal_approx(room.rig.zoom, zoom_before)
-	await _wheel_at(get_viewport().get_visible_rect().size * 0.5)
+	# Il centro dello schermo può essere coperto dalla bacheca.
+	var room_point := Vector2(hud.panel.get_global_rect().position.x * 0.55, get_viewport().get_visible_rect().size.y * 0.52)
+	await _wheel_at(room_point)
 	print("verifica rotella su pannello e stanza: ", "OK" if still and room.rig.zoom < zoom_before else "FALLITO")
 	room.rig.zoom = zoom_before
 	run({"type": "sign", "offer": "radio", "host": "h1"})
@@ -933,6 +935,14 @@ func _run_capture() -> void:
 	set_speed(0)
 	hud.show_clients("board")
 	await _shot("09_bacheca")
+	for card: Node in hud.panel.find_children("*", "Button", true, false):
+		if card.has_meta("host_id") and not (card as Button).disabled:
+			hud.panel_scroll.ensure_control_visible(card as Control)
+			for i in 3:
+				await get_tree().process_frame
+			await _click_at((card as Control).get_global_rect().get_center())
+			await _shot("09_destinazione")
+			break
 	var signed := false
 	for line: Node in hud.panel.find_children("*", "Button", true, false):
 		if line is SignLine and not line.is_queued_for_deletion():

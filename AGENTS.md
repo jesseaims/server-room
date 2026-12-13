@@ -1,6 +1,6 @@
 # Server Room: passaggio di consegne
 
-Aggiornato il 13/12/2026, versione 0.5.0. Scritto per l'agente che prosegue il lavoro (Codex).
+Aggiornato il 13/12/2026, versione 0.5.1. Scritto per l'agente che prosegue il lavoro (Codex).
 
 Gestionale 3D in Godot: da un vecchio PC in camera da letto si arriva a una rete di sedi. Fase 5 disponibile nel ramo locale fase-5. **Attendere il playtest e l’autorizzazione prima della fase 6.**
 
@@ -22,7 +22,7 @@ In caso di conflitto valgono, nell'ordine: le richieste del giocatore, i valori 
 - Non scaricare file o programmi senza chiedere prima.
 - Fai **una fase alla volta** e fermati per il playtest. Il giocatore ha autorizzato fino alla fase 5.
 - **Il ritmo conta più delle funzioni.** Il giocatore ha trovato la fase 3 «molto noiosa» a 3×: soldi fermi e niente da comprare. Vuole almeno 6–7 ore di gioco attivo, riempite da decisioni e non da attese.
-- L'interfaccia approvata è lo stile «Contratto»: fogli bianchi, testo blu, avvisi rosa, linguette in basso, firma sulla riga. Sostituisce i colori scuri del §4 della specifica.
+- Stile scelto dal giocatore per la 0.5.1 «Piccolo ISP» (E). Pannelli crema e lilla, schede illustrate, riepilogo giallo e pulsante di firma con destinazione. Conservare le licenze di Outfit e National Park.
 
 ## 3. Sicurezza dei dati
 
@@ -90,7 +90,7 @@ Regole tecniche da conoscere:
 | 0 Fondamenta, 1 Simulazione, 2 Demo Windows | Fatte, provate dal giocatore |
 | 3 Economia dei clienti | Fatta, provata: era troppo lenta, corretta nella 4 |
 | 4 Dal garage alla sala server | Provata dal giocatore, riscontro recepito nella fase 5 |
-| 5 Gestione avanzata e finale | Build 0.5.0 provata, in attesa del playtest |
+| 5 Gestione avanzata e finale | Build 0.5.1 provata, in attesa del playtest |
 | 6 Idle e bilanciamento | Da fare |
 | 7 Edizione Windows | Da fare |
 | 8 Adattamento touch | Da fare |

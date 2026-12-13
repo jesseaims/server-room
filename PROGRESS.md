@@ -1,6 +1,14 @@
 # PROGRESS — Server Room
 
-Ultimo aggiornamento: 13/12/2026 · Versione progetto 0.5.0 · Godot 4.7.2 stable (Mobile)
+Ultimo aggiornamento: 13/12/2026 · Versione progetto 0.5.1 · Godot 4.7.2 stable (Mobile)
+
+## 0.5.1 · Piccolo ISP
+
+- Tema E per HUD e menu. Bacheca con una firma alla volta, schede illustrate ordinate per disponibilità, riepilogo dopo la firma e selezione diretta per i trasferimenti. Nessun cambio a salvataggi, economia o simulazione.
+- Test automatici con copia privata, 8.617 verifiche e zero fallite. Clic a 1440×900 e 1024×600 per cambio offerta, scelta del PC 2 e firma. Rimane il precedente avviso ObjectDB. Dopo la suite è cambiata soltanto la cattura guidata in main.gd, ricontrollata con check_scripts (zero errori) ed export.
+- Ispezione visiva della bacheca con otto macchine, anche al 140% a 1280×720. Corretto il contrasto della linguetta e lo spazio a sinistra. Per leggere le condizioni e firmare si scorre.
+- Windows a 1440×900, 11 controlli della cattura superati dopo aver spostato la prova dello zoom su un punto libero della stanza. Finestra reattiva e chiusura normale con profilo isolato. Hash di partita e backup invariati.
+- Da provare a mano la gestione di molti nodi e il trasferimento di clienti. Nessuna nuova misurazione su quattro semi per questa revisione grafica.
 
 ## Stato in breve
 

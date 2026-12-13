@@ -1,10 +1,10 @@
 # Server Room
 
-Gestionale idle in 3D: si parte da un vecchio PC in camera da letto e si costruisce, un cliente alla volta, una rete regionale. Questa è la **versione 0.5.0 per il playtest della fase 5** descritta in [SERVER_ROOM.md](SERVER_ROOM.md); lo stato reale del lavoro è in [PROGRESS.md](PROGRESS.md).
+Gestionale idle in 3D: si parte da un vecchio PC in camera da letto e si costruisce, un cliente alla volta, una rete regionale. Questa è la **versione 0.5.1 per il playtest della fase 5** descritta in [SERVER_ROOM.md](SERVER_ROOM.md); lo stato reale del lavoro è in [PROGRESS.md](PROGRESS.md).
 
 ## Versione di Godot (fissata)
 
-**Godot 4.7.2 stable** (`4.7.2.stable.official.ed1daf0bf`), renderer **Mobile**, solo GDScript tipizzato. Nessun plugin. Modelli, materiali, icone e suoni sono generati dal codice del progetto; gli unici asset esterni sono i caratteri Work Sans e Nothing You Could Do (licenza OFL, in `ui/fonts/`). Se distribuisci il gioco, includi anche la cartella `build/windows/licenze/`.
+**Godot 4.7.2 stable** (`4.7.2.stable.official.ed1daf0bf`), renderer **Mobile**, solo GDScript tipizzato. Nessun plugin. Modelli, materiali, icone e suoni sono generati dal codice del progetto; gli unici asset esterni sono i caratteri Outfit, National Park, Work Sans e Nothing You Could Do (licenza OFL, in `ui/fonts/`). Se distribuisci il gioco, includi anche la cartella `build/windows/licenze/`.
 
 Eseguibili usati su questa macchina:
 
@@ -116,3 +116,8 @@ Lo schema 4 legge gli schemi 1–3. Conserva una copia separata prima di riprend
 | `data/` | `demo.json` (numeri della demo) e `locale/it.json` (tutte le stringhe) |
 | `tests/` | Runner headless, test numerici, simulatore di bilanciamento, anteprima visiva |
 | `docs/screenshots/` | Schermate catturate dal gioco reale |
+
+
+## Piccolo ISP · Scelta della macchina
+
+In **Clienti → Bacheca**, scegli l’offerta e confronta le schede. Il bordo viola indica la selezione. Le schede rosa spiegano il blocco. Se ci sono più pagine, il numero sopra le schede cambia il gruppo di PC mostrato. Il riquadro giallo indica cosa resta sulla macchina e come varia il margine. Scorri fino a **Firma su…** per confermare. I pacchetti distribuiscono i servizi automaticamente. Per spostare un cliente apri **In corso** e, se hai più di due macchine, usa **Scegli destinazione** prima dello spostamento.
