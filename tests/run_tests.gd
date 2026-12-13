@@ -23,7 +23,7 @@ func _initialize() -> void:
 	print("Server Room — test headless")
 	var quick := OS.get_cmdline_user_args().has("--sites")
 	for path in SUITES:
-		if quick and not path.ends_with("test_sites.gd") and not path.ends_with("test_loc.gd"):
+		if quick and not path.ends_with("test_save.gd") and not path.ends_with("test_sites.gd") and not path.ends_with("test_loc.gd"):
 			continue
 		var script: GDScript = load(path)
 		if script == null:
@@ -31,6 +31,8 @@ func _initialize() -> void:
 			continue
 		var t: TestCase = script.new()
 		t.run_all()
+		if t.checks == 0:
+			_failures.append("Nessuna verifica eseguita in %s" % path)
 		_checks += t.checks
 		print("  %s: %d verifiche, %d fallite" % [path.get_file(), t.checks, t.failures.size()])
 		for f in t.failures:

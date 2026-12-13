@@ -574,6 +574,8 @@ func _make_offer(s: GameState) -> Dictionary:
 		roll -= int(content.board["tiers"][tier]["weight"]) if tier != "job" else 1
 		if roll <= 0:
 			break
+	if "critical" in pick.tiers and not s.board.any(func(o: Dictionary) -> bool: return o.tier == "critical"):
+		chosen = "critical"
 	var name: String = pick["names"][rng.randi_range(0, (pick["names"] as Array).size() - 1)]
 	s.rng_state = rng.state
 	s.board_seq += 1

@@ -369,14 +369,13 @@ func operations() -> void:
 	var s := sim.state
 	var a := s.ops
 	hud._set_head("room", Loc.t("ops.title"))
-	ups_panel(body)
-	rules_panel(body)
-	if s.site == "dc":
-		research_panel(body)
-	if s.site == "dc":
-		region_panel(body)
 	if s.ops.regional:
 		final_panel(body)
+	if s.site == "dc":
+		research_panel(body)
+		region_panel(body)
+	ups_panel(body)
+	rules_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})

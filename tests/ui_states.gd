@@ -21,7 +21,10 @@ func _ready() -> void:
 		_g = (load("res://main.tscn") as PackedScene).instantiate()
 		_g.set_meta("smoke_test", true)
 		add_child(_g)
-		await _walk()
+		if OS.get_cmdline_user_args().has("fase5"):
+			await _advanced()
+		else:
+			await _walk()
 		_g.queue_free()
 		await get_tree().process_frame
 	for k: String in values:
@@ -98,6 +101,7 @@ func _walk() -> void:
 	_g.run({"type": "sign", "offer": "shop_1#50", "host": "h1"})
 	await _shot("v_picco")
 	await _walk_sites(c)
+	await _advanced()
 	_g.playing = false
 
 
@@ -182,3 +186,28 @@ func _shot(n: String) -> void:
 	for i in 30:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [_out, _tag, n])
+
+
+func _advanced() -> void:
+	var t: GDScript = load("res://tests/test_sites.gd")
+	_begin(t.datacenter(_g.content).state)
+	await _shot("z1_dc")
+	_g.select("zone0")
+	await _shot("z2_zone")
+	_g.hud.open_panel("operations")
+	await _shot("z3_ops")
+	_g.hud.panel_scroll.scroll_vertical = 650
+	await _shot("z4_rules")
+	_begin(t.challenge(_g.content).state)
+	await _shot("z5_region")
+	_g.hud.open_panel("operations")
+	await _shot("z6_trial")
+	_g.run({"type":"ops","action":"finale"})
+	await _shot("z7_notice")
+	for c in _g.sim.state.contracts.duplicate():
+		if c.has("standby"):
+			_g.run({"type":"move","contract":c.id,"host":c.standby})
+	for i in 600:
+		_g.sim.step()
+	_g.hud.open_panel("operations")
+	await _shot("z8_won")

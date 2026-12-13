@@ -563,7 +563,7 @@
   "goal.reputation_sub": "La alzano i giorni sopra soglia, i picchi superati e le consegne puntuali.",
   "goal.racks": "Metti nodi in {v} rack",
   "goal.racks_sub": "Compra un rack, poi i nodi. Tieni d'occhio la temperatura della zona.",
-  "goal.free": "La sala server è a regime",
+  "goal.free": "Rete regionale operativa",
   "goal.free_sub": "Alza margine e reputazione con premium, critici e pacchetti.",
   "ev.relocated": "Trasloco completato: {n}.",
   "ev.incident_soon": "{k} in arrivo tra {s}.",

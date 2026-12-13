@@ -18,3 +18,13 @@ func test_always_something_to_buy() -> void:
 	check(int(r["idle"]) <= 420, "mai più di 7 minuti con soldi e niente da comprare")
 	check(not bool(r["insolvent"]), "nessuna insolvenza")
 	eq(int(r["trips"]), 0, "nessuno scatto")
+
+
+func test_complete() -> void:
+	var sim := CampaignSim.start(content,3)
+	var r := CampaignSim.new(content).run(sim,14400)
+	print("  [campagna] datacenter %d, regionale %d, vittoria %d, soldi fermi %d" % [r.dc,r.regional,r.won,r.idle])
+	check(r.dc > r.hall and r.dc < 5400,"datacenter raggiunto")
+	check(r.regional > r.dc and r.critical > r.dc,"rete dopo i critici")
+	check(r.won >= r.regional + 600,"giornata completa")
+	check(not r.insolvent,"saldo sostenibile")

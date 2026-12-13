@@ -5,6 +5,7 @@ extends RefCounted
 
 static func build(v: RoomView3D, root: Node3D, site: String, tubes: StandardMaterial3D) -> Array:
 	if site == "dc":
+		_desk(v, Vector3(3.4,0,-3.04))
 		_walls(v, 10, 7, 2.8, "wall_hall", 1.25)
 		v._box(Vector3(10,0.02,7), 0.003, "tile", Vector3(0,-0.01,0))
 		for z in [-3,-1,1,3]:

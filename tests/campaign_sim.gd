@@ -7,6 +7,7 @@ const THINK := 15
 
 var content: Content
 var _signed := 0
+var strategy := "prudente"
 
 
 func _init(c: Content) -> void:
@@ -39,8 +40,26 @@ func run(start: Simulation, seconds: int) -> Dictionary:
 	var ads := 0
 	var useful := 0
 	var out := {"dc": -1, "garage": -1, "hall": -1, "rack": -1, "racks3": -1, "premium": -1, "buys": 0, "trips": 0, "failed": 0}
-	while sim.state.tick - t0 < seconds:
+	var attempts := 0
+	out.regional = -1
+	out.won = -1
+	out.strategy = strategy
+	out.critical = -1
+	out.peak_net = 0.0
+	out.peak_power = 0.0
+	out.peak_cpu = 0.0
+	out.peak_ram = 0.0
+	out.peak_disk = 0.0
+	while sim.state.tick - t0 < seconds and attempts < seconds + 100:
+		attempts += 1
 		if (sim.state.tick - t0) % THINK == 0:
+			var snap := sim.compute()
+			out.peak_net = maxf(out.peak_net,float(snap.net_used)/float(snap.net_cap))
+			out.peak_power = maxf(out.peak_power,float(snap.watts)/float(snap.limit))
+			for x in snap.hosts.values():
+				out.peak_cpu = maxf(out.peak_cpu,x.load)
+				out.peak_ram = maxf(out.peak_ram,float(x.ram_used)/float(x.ram_total))
+				out.peak_disk = maxf(out.peak_disk,float(x.disk_used)/float(x.disk_total))
 			for item: String in _think(sim):
 				gap = maxi(gap, sim.state.tick - last_buy)
 				last_buy = sim.state.tick
@@ -62,6 +81,13 @@ func run(start: Simulation, seconds: int) -> Dictionary:
 		if sim.state.insolvent:
 			break
 		var now := sim.state.tick - t0
+		if sim.state.ops.regional and out.regional < 0:
+			out.regional = now
+		if sim.state.ops.completed > 0 and out.critical < 0:
+			out.critical = now
+		if sim.state.ops.won:
+			out.won = now
+			break
 		if sim.state.site == "dc" and out.dc < 0:
 			out.dc = now
 		if int(out["garage"]) < 0 and sim.state.site != "camera":
@@ -136,8 +162,13 @@ func _think(sim: Simulation) -> Array:
 				if sim.execute({"type":"buy","item":"node_standard","rack":rack.id}).ok:
 					bought.append("node_standard")
 				break
+	if s.site == "dc":
+		_advanced(sim,bought)
+		return bought
 	var missed := ""
 	for o in s.board.duplicate() + sim.visible_offers():
+		if strategy == "playtest" and s.site == "hall" and _signed % 2 == 0 and o.get("count",1) > 3:
+			continue
 		var why := _sign(sim, str(o["id"]))
 		if not why.is_empty():
 			missed = why
@@ -260,3 +291,90 @@ func _sign(sim: Simulation, oid: String) -> String:
 		elif lack.is_empty():
 			lack = "room"
 	return lack
+
+
+func _advanced(sim: Simulation, bought: Array) -> void:
+	var s := sim.state
+	var a := s.ops
+	if not a.tech and sim.execute({"type":"ops","action":"staff","role":"tech"}).ok:
+		bought.append("tecnico")
+	if s.ops.regional and not a.ups and s.balance >= 600 and sim.execute({"type":"ops","action":"ups"}).ok:
+		bought.append("UPS")
+	if strategy == "espansiva" and not a.operator and s.balance > 8000 and sim.execute({"type":"ops","action":"staff","role":"operator"}).ok:
+		bought.append("operatore")
+	if a.continuity < 2 or a.efficiency < 2 or a.operations < 2:
+		if a.research == 0:
+			sim.execute({"type":"ops","action":"research","value":25 if strategy == "prudente" else 60})
+		for key in ["continuity","efficiency","operations"]:
+			if a[key] < 2:
+				if a.points >= content.economy.research.costs[a[key]]:
+					sim.execute({"type":"ops","action":"tech","branch":key})
+				break
+	var critical := s.contracts.filter(func(c: Dictionary) -> bool: return c.get("tier","") == "critical")
+	if a.completed >= 2 and not a.regional and s.balance >= 35000:
+		if sim.execute({"type":"ops","action":"regional"}).ok:
+			bought.append("regionale")
+	if a.regional and not s.hosts.any(func(h: Dictionary) -> bool: return h.get("remote",false)):
+		if sim.execute({"type":"ops","action":"remote","item":"node_compute"}).ok:
+			bought.append("nodo remoto")
+	if a.regional and a.continuity == 2:
+		for c in critical:
+			if not sim.is_remote(s,c.host) and not sim.is_remote(s,c.standby):
+				sim.execute({"type":"ops","action":"geo","contract":c.id})
+		if critical.size() >= 3 and a.finale.is_empty() and s.incident.is_empty():
+			sim.execute({"type":"ops","action":"finale"})
+		if not a.finale.is_empty():
+			for c in s.contracts.duplicate():
+				if c.has("standby") and sim.is_remote(s,c.standby):
+					sim.execute({"type":"move","contract":c.id,"host":c.standby})
+	if critical.size() < 3 and a.continuity > 0:
+		for o in s.board.duplicate():
+			if o.tier == "critical" and _critical_sign(sim,o):
+				_signed += 1
+				return
+		if sim.ads_today(s) == 0 and s.balance > 5000 and sim.execute({"type":"buy","item":"ad"}).ok:
+			bought.append("annuncio")
+	# Un rack per zona e riserve per i premium, senza riempire i rack già caldi.
+	if s.balance > 2000 and a.continuity > 0:
+		for zone in s.zones.size():
+			var racks := s.racks.filter(func(r: Dictionary) -> bool: return SiteRules.zone_of_cell(content,s,r.cell) == zone)
+			if racks.is_empty():
+				for spot in SiteRules.spots(content,s,"rack"):
+					if SiteRules.zone_of_cell(content,s,spot.cell) == zone:
+						if sim.execute({"type":"buy","item":"rack","cell":spot.cell}).ok:
+							bought.append("rack")
+						return
+			elif SiteRules.used_units(content,s,racks[0].id) == 0:
+				if sim.execute({"type":"buy","item":"node_standard","rack":racks[0].id}).ok:
+					bought.append("node_standard")
+				return
+	if a.continuity > 0 and s.tick % 60 == 0:
+		for c in s.contracts:
+			if c.get("tier","") == "premium" and not c.has("standby"):
+				if sim.execute({"type":"ops","action":"replica","contract":c.id}).ok:
+					break
+	var want := 7 if strategy == "espansiva" else 5
+	if s.hosts.filter(func(h: Dictionary) -> bool: return h.model == "node_compute").size() < want:
+		if s.balance >= 6000 and sim.execute({"type":"buy","item":"node_compute"}).ok:
+			bought.append("node_compute")
+	if s.tick % 60 == 0 and s.balance > 3500:
+		var metrics := sim.compute()
+		if float(metrics.net_used) * 1.3 > float(metrics.net_cap) and sim.execute({"type":"buy","item":"net_level"}).ok:
+			bought.append("rete")
+	if s.tick % 60 == 0 and (strategy == "espansiva" or s.reputation < 60 or s.tick % 180 == 0):
+		for o in s.board.duplicate():
+			if o.tier != "critical" and not o.has("count") and _sign(sim,o.id).is_empty():
+				break
+
+
+func _critical_sign(sim: Simulation, o: Dictionary) -> bool:
+	var m := sim.compute()
+	for h in sim.state.hosts:
+		var x: Dictionary = m.hosts[h.id]
+		if not x.on or h.model != "node_compute" or x.cpu_peak + float(content.services[o.service].cpu)*2 > x.cpu_cap:
+			continue
+		var r := sim.execute({"type":"sign","host":h.id,"offer":o.id})
+		if r.ok:
+			sim.execute({"type":"renew","contract":r.contract,"value":true})
+			return true
+	return false

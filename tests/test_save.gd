@@ -4,6 +4,21 @@ extends TestCase
 const DIR := "user://test_saves/"
 
 
+func test_isolated_copy() -> void:
+	if not OS.get_cmdline_user_args().has("copia"):
+		return
+	var loaded := SaveService.new("user://copia/").load_game()
+	check(loaded.ok,"lettura copia")
+	if loaded.ok:
+		var s := GameState.new()
+		s.apply_dict(loaded.state)
+		var sim := Simulation.new(content,s)
+		print("  [copia] sede %s, tick %d, saldo %.2f, margine %.2f, rack occupati %d" % [s.site,s.tick,s.balance,sim.compute().margin,sim.occupied(s)])
+		var tick := s.tick
+		steps(sim,60)
+		eq(s.tick,tick+60,"ripresa dalla copia")
+
+
 func _clean() -> void:
 	var d := DirAccess.open("user://")
 	if d == null:

@@ -999,3 +999,27 @@ func _capture_sites() -> void:
 	await _shot("17_rack")
 	hud.open_panel("shop")
 	await _shot("18_acquisti_sala")
+
+
+	hud.close_panel()
+	sim.state.reputation = 80
+	sim.state.balance = 80000
+	for r in sim.state.racks.duplicate():
+		if SiteRules.used_units(content,sim.state,r.id) == 0:
+			run({"type":"buy","item":"node_standard","rack":r.id})
+	run({"type":"relocate"})
+	print("verifica datacenter: ", "OK" if sim.state.site == "dc" else "FALLITO")
+	await _shot("19_datacenter")
+	run({"type":"ops","action":"staff","role":"tech"})
+	run({"type":"ops","action":"ups"})
+	run({"type":"ops","action":"research","value":25})
+	hud.open_panel("operations")
+	await _shot("20_gestione")
+	print("verifica gestione: ", "OK" if sim.state.ops.tech and sim.state.ops.ups and sim.state.ops.research == 25 else "FALLITO")
+	sim.state.ops.completed = 2
+	sim.state.ops.continuity = 2
+	run({"type":"ops","action":"regional"})
+	run({"type":"ops","action":"remote","item":"node_compute"})
+	hud.close_panel()
+	await _shot("21_regionale")
+	print("verifica seconda sede: ", "OK" if sim.state.hosts.back().get("remote",false) else "FALLITO")

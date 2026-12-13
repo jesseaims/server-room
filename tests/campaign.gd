@@ -10,10 +10,14 @@ func _init() -> void:
 				c.machines[kv[0]]["price"] = float(kv[1])
 			elif kv[0] == "rack":
 				c.rack["price"] = float(kv[1])
-	for seed_v in ([3] if OS.get_cmdline_user_args().has("--log") else [3, 11, 29, 47]):
+	for seed_v in ([3] if OS.get_cmdline_user_args().has("--log") or OS.get_cmdline_user_args().has("singola") else [3, 11, 29, 47]):
 		var sim := CampaignSim.start(c, seed_v)
 		var t0 := Time.get_ticks_msec()
-		var r := CampaignSim.new(c).run(sim, 7200)
+		var player := CampaignSim.new(c)
+		for mode in ["prudente","espansiva","playtest"]:
+			if OS.get_cmdline_user_args().has(mode):
+				player.strategy = mode
+		var r := player.run(sim, 14400)
 		var log: Array = r["log"]
 		r.erase("log")
 		print(r, "  ", Time.get_ticks_msec() - t0, " ms")
