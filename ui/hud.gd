@@ -133,6 +133,7 @@ func _lbl(text: String, size_px: float = 16.0, color: Color = UiTheme.TEXT, weig
 ## Titolo di un foglio: grande, a capo se serve.
 func _title(text: String, size_px: float = 28.0, color: Color = UiTheme.TEXT) -> Label:
 	var l := _lbl(text, size_px, color, 700)
+	l.add_theme_font_override("font", UiTheme.DISPLAY)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = px(40)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
