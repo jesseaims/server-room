@@ -1,6 +1,7 @@
 {
   "content_version": 3,
   "economy": {
+    "staff": {"tech": 6, "operator": 9},
     "start_balance": 60,
     "energy_cr_per_w_min": 0.02,
     "network_fee_cr_min": 2,

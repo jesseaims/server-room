@@ -240,7 +240,7 @@ func run(cmd: Dictionary) -> Dictionary:
 			hud.show_toast(Loc.t(err) + extra, "error")
 		return res
 	var kind: String = str(cmd.get("type", ""))
-	if kind in ["buy", "sign", "replace", "close", "restore_safe", "minimal_restart", "continue", "rename", "pin", "renew", "sell", "place", "service", "relocate", "protect", "keep", "move"] or bool(res.get("tripped", false)):
+	if kind in ["ops", "cool_move", "buy", "sign", "replace", "close", "restore_safe", "minimal_restart", "continue", "rename", "pin", "renew", "sell", "place", "service", "relocate", "protect", "keep", "move"] or bool(res.get("tripped", false)):
 		save_now()
 	if bool(res.get("tripped", false)):
 		# L'avviso occupa il posto dei fogli; la presa resta evidenziata nella stanza.

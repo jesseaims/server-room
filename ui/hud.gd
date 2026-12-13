@@ -870,7 +870,7 @@ func _signature() -> String:
 ## Usura e conti alla rovescia si aggiornano da soli: qui entra solo ciò che cambia i pulsanti.
 func _hosts_signature() -> String:
 	var st: GameState = game.sim.state
-	var out := "%s|%s|%s|%s|%s" % [st.site, str(st.racks), str(st.cooling), str(st.levels), str(st.protect) + str(game.sim.ads_today(st))]
+	var out := "%s|%s|%s|%s|%s" % [st.site, str(st.racks), str(st.cooling), str(st.levels), str(st.protect) + str(game.sim.ads_today(st)) + "/" + str(st.ops.revision)]
 	for h in st.hosts:
 		out += ";%s,%s,%s,%s,%s,%s,%s,%s,%s,%s" % [h["id"], h["model"], h["name"], h["on"], h["profile"], str([h["rack"], h["unit"], h["slot"]]), str([h["ram_up"], h["ssd_up"]]), h["broken"], (h["work"] as Dictionary).is_empty(), float(h["wear"]) >= 1.0]
 	return out
@@ -897,6 +897,8 @@ func _build_panel_content(m: Dictionary) -> void:
 			_panel_modem(m)
 		"outlet":
 			_panel_outlet(m)
+		"operations":
+			sites.operations()
 		"devices":
 			_panel_devices(m)
 		"clients":
@@ -1321,6 +1323,8 @@ func _panel_devices(m: Dictionary) -> void:
 	_set_head("room", Loc.t("nav.devices"))
 	var st: GameState = game.sim.state
 	var body := panel_body
+	if st.site in ["hall","dc"]:
+		body.add_child(_btn(Loc.t("ops.title"),"PrimaryButton","",func() -> void: open_panel("operations")))
 	var list := _vbox(0)
 	body.add_child(list)
 	for i in (m["zones"] as Array).size():

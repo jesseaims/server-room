@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 ## Unica fonte dei dati della partita. Nessuna dipendenza da nodi, rendering o orologio.
 
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 const MAX_EVENTS := 60
 const HISTORY_LEN := 60
 const LEDGER_DAYS := 14
@@ -52,6 +52,11 @@ var ads: int = 0
 var ads_day: int = 0
 var incident: Dictionary = {}
 var incident_next: int = -1
+static func initial_ops() -> Dictionary:
+	return {"tech":false,"operator":false,"queue":[],"leaving":[],"revision":0}
+
+
+var ops := initial_ops()
 var protect: bool = false
 ## Affitto sospeso dopo un Riavvio minimo, finché i ricavi non tornano a coprirlo.
 var rent_relief: bool = false
@@ -137,6 +142,7 @@ func to_dict() -> Dictionary:
 		"incident": incident.duplicate(true),
 		"incident_next": incident_next,
 		"protect": protect,
+		"ops": ops.duplicate(true),
 		"rent_relief": rent_relief,
 	}
 
@@ -254,6 +260,8 @@ func apply_dict(d: Dictionary) -> void:
 	levels = {"power": int(lv.get("power", 0)), "net": int(lv.get("net", 0))}
 	incident = (d.get("incident", {}) as Dictionary).duplicate(true)
 	incident_next = int(d.get("incident_next", -1))
+	ops = initial_ops()
+	ops.merge(d.get("ops", {}).duplicate(true), true)
 	protect = bool(d.get("protect", false))
 	rent_relief = bool(d.get("rent_relief", false))
 

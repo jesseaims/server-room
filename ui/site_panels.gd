@@ -71,6 +71,8 @@ func host_extras(body: VBoxContainer, hid: String) -> void:
 		var b := hud._btn(text, "PrimaryButton" if bool(h["broken"]) else "", "", func() -> void: hud.game.run({"type": "service", "host": hid}))
 		b.disabled = float(h["wear"]) < 1.0
 		body.add_child(b)
+		if sim.state.ops.tech and not sim.state.ops.leaving.has("tech") and float(h.wear) >= 1:
+			action(body,Loc.t("ops.dequeue" if hid in sim.state.ops.queue else "ops.enqueue"),{"type":"ops","action":"queue","host":hid})
 		body.add_child(hud._para(Loc.t("wear.note"), 14, UiTheme.MUTED))
 	# Componenti: si montano a macchina spenta
 	body.add_child(hud._section(Loc.t("parts.title")))
@@ -348,3 +350,32 @@ func host_picker(current: String, exclude: String, cb: Callable) -> Control:
 	row.add_child(l)
 	row.move_child(l, 1)
 	return row
+
+
+func action(body: VBoxContainer, title: String, cmd: Dictionary) -> Button:
+	var b := hud._btn(title, "", "", func() -> void: hud.game.run(cmd))
+	body.add_child(b)
+	return b
+
+
+func operations() -> void:
+	var body := hud.panel_body
+	var sim := _sim()
+	var s := sim.state
+	var a := s.ops
+	hud._set_head("room", Loc.t("ops.title"))
+	body.add_child(hud._section(Loc.t("ops.staff")))
+	for role in _content().economy.staff:
+		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
+		body.add_child(hud._para(title))
+		if a.leaving.has(role):
+			body.add_child(hud._para(Loc.t("ops.leaving")))
+		else:
+			action(body,Loc.t("ops.fire" if a[role] else "ops.hire"),{"type":"ops","action":"staff","role":role})
+	if a.tech:
+		body.add_child(hud._section(Loc.t("ops.queue")))
+		for id in a.queue:
+			var h := s.host(id)
+			if not h.is_empty():
+				action(body, Loc.t("ops.cancel",{"n":a.queue.find(id)+1,"h":hud.game.host_name(id),"p":Loc.cr(sim.service_cost(h))}),{"type":"ops","action":"queue","host":id})
+		body.add_child(hud._para(Loc.t("ops.note")))

@@ -21,7 +21,10 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("Server Room — test headless")
+	var quick := OS.get_cmdline_user_args().has("--sites")
 	for path in SUITES:
+		if quick and not path.ends_with("test_sites.gd") and not path.ends_with("test_loc.gd"):
+			continue
 		var script: GDScript = load(path)
 		if script == null:
 			_failures.append("impossibile caricare %s" % path)
@@ -33,6 +36,9 @@ func _initialize() -> void:
 		for f in t.failures:
 			print("    FALLITO %s" % f)
 		_failures.append_array(t.failures)
+	if quick:
+		_finish()
+		return
 	# Prova di avvio: istanzia la scena principale e lascia girare alcuni frame.
 	var packed: PackedScene = load("res://main.tscn")
 	if packed == null:

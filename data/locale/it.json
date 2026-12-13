@@ -640,5 +640,18 @@
   "move.new_dc": "Mantieni i rack e le macchine. Controlla le nuove zone prima di aumentare il carico.",
   "site.need_racks": "Rack occupati · {a} / {b}",
   "goal.site_dc": "Risparmia {v} per il datacenter",
-  "goal.site_dc_sub": "Pianifica il trasloco negli Acquisti."
+  "goal.site_dc_sub": "Pianifica il trasloco negli Acquisti.",
+  "ops.title": "Gestione avanzata",
+  "ops.staff": "Personale",
+  "ops.tech": "Tecnico · {p} cr/min. Esegue in ordine le manutenzioni autorizzate.",
+  "ops.operator": "Operatore · {p} cr/min. Ogni 30 s cerca una macchina migliore per un servizio sotto il 95%.",
+  "ops.leaving": "Il turno termina dopo il lavoro in corso.",
+  "ops.hire": "Assumi",
+  "ops.fire": "Licenzia senza penale",
+  "ops.queue": "Coda manutenzioni",
+  "ops.cancel": "{n}. {h} · {p} · Rimuovi",
+  "ops.note": "Autorizza gli interventi dalla scheda della macchina. Il costo è addebitato all’avvio. Se manca il saldo, la coda attende.",
+  "ops.enqueue": "Autorizza il tecnico",
+  "ops.dequeue": "Togli dalla coda",
+  "err.queued": "Rimuovi la macchina dalla coda del tecnico."
 }

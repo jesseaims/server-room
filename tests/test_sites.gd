@@ -409,3 +409,26 @@ func test_datacenter() -> void:
 	eq(sim.state.zones.size(),6,"sei zone")
 	eq(sim.occupied(sim.state),3,"tre rack con nodi")
 	eq(sim.state.balance,33500.0,"addebito unico")
+
+
+func test_staff() -> void:
+	var sim := hall(content)
+	var s := sim.state
+	var fee := float(sim.compute().fee)
+	check(sim.execute({"type":"ops","action":"staff","role":"tech"}).ok,"assunzione")
+	eq(sim.compute().fee,fee+6,"stipendio")
+	for id in ["h1","h2"]:
+		s.host(id).wear = 80
+		check(sim.execute({"type":"ops","action":"queue","host":id}).ok,"coda")
+	sim.step()
+	eq(s.ops.queue,["h2"],"una macchina per volta")
+	sim.execute({"type":"ops","action":"staff","role":"tech"})
+	check(s.ops.tech,"finisce il turno")
+	for i in sim.service_time(s.host("h1")):
+		sim.step()
+	check(not s.ops.tech,"fine turno")
+	var d := s.to_dict()
+	d.erase("ops")
+	d.schema_version = 3
+	s.apply_dict(d)
+	check(not s.ops.tech and s.ops.queue.is_empty(),"schema 3")

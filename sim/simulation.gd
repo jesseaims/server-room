@@ -5,7 +5,7 @@ extends RefCounted
 
 const EPS := 0.000001
 const MAX_TICKS_PER_ADVANCE := 30
-const CONFIG_COMMANDS := ["cool_move", "power", "profile", "sign", "suspend", "resume", "close", "move", "replace", "buy", "sell", "place", "service", "relocate", "protect", "keep"]
+const CONFIG_COMMANDS := ["ops", "cool_move", "power", "profile", "sign", "suspend", "resume", "close", "move", "replace", "buy", "sell", "place", "service", "relocate", "protect", "keep"]
 const STAGE_POWER_ON := 0
 const STAGE_SIGN := 1
 const STAGE_GOAL := 2
@@ -134,6 +134,9 @@ func compute(s: GameState = null) -> Dictionary:
 	var charging := s.clock_started
 	var energy := watts * energy_rate(s) if charging else 0.0
 	var fee := float(content.economy["network_fee_cr_min"]) + float(content.site_rules["level_fee"]) * float(s.levels["net"]) if charging else 0.0
+	for role in content.economy.staff:
+		if s.ops[role] and charging:
+			fee += float(content.economy.staff[role])
 	var rent := float(place["rent"]) if charging and not s.rent_relief else 0.0
 	return {
 		"watts": watts,
@@ -620,6 +623,7 @@ func step() -> void:
 		_step_works(state)
 		_step_migrations(state)
 		_step_incident(state)
+		_staff_step(state)
 	var m := compute()
 	if bool(m["overload"]) and state.protect:
 		_shed(state)
@@ -1042,6 +1046,11 @@ func _execute_config(cmd: Dictionary) -> Dictionary:
 func _apply(s: GameState, cmd: Dictionary) -> Dictionary:
 	var kind: String = str(cmd.get("type", ""))
 	match kind:
+		"ops":
+			if s.site not in ["hall","dc"]:
+				return _fail("err.needs")
+			s.ops.revision += 1
+			return _operations(s, cmd)
 		"cool_move":
 			var dest := int(cmd.get("zone", -1))
 			if dest < 0 or dest >= s.zones.size() or SiteRules.cooling_in(s, dest).size() >= int(content.heat["units_per_zone"]):
@@ -1439,6 +1448,8 @@ func _apply_sell(s: GameState, id: String) -> Dictionary:
 	var list: Array = []
 	var what := ""
 	if not s.host(id).is_empty():
+		if s.ops.queue.has(id):
+			return _fail("err.queued")
 		if bool(s.host(id)["starter"]):
 			return _fail("err.keepsake")
 		for c in s.contracts:
@@ -1841,3 +1852,83 @@ func drain_events() -> Array:
 	var out := pending_events
 	pending_events = []
 	return out
+
+
+func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
+	var a := s.ops
+	var h := s.host(str(cmd.get("host","")))
+	match cmd.get("action",""):
+		"staff":
+			var role := str(cmd.get("role",""))
+			if not content.economy.staff.has(role) or a.leaving.has(role):
+				return _fail("err.invalid")
+			if a[role] and _busy(s,role):
+				a.leaving.append(role)
+			else:
+				a[role] = not a[role]
+			if role == "tech":
+				a.queue.clear()
+		"queue":
+			if h.is_empty() or not a.tech or a.leaving.has("tech"):
+				return _fail("err.invalid")
+			if a.queue.has(h.id):
+				a.queue.erase(h.id)
+			elif float(h.wear) >= 1 and h.work.is_empty():
+				a.queue.append(h.id)
+			else:
+				return _fail("err.invalid")
+		_:
+			return _fail("err.invalid")
+	return {"ok":true}
+
+
+func _busy(s: GameState, role: String) -> bool:
+	if role == "tech":
+		return s.hosts.any(func(h: Dictionary) -> bool: return h.work.get("staff",false))
+	return s.contracts.any(func(c: Dictionary) -> bool: return c.get("mig",{}).get("staff",false))
+
+
+func _staff_step(s: GameState) -> void:
+	var a := s.ops
+	for role in a.leaving.duplicate():
+		if not _busy(s,role):
+			a[role] = false
+			a.leaving.erase(role)
+			a.revision += 1
+	if a.tech and not a.queue.is_empty() and not _busy(s,"tech"):
+		var h := s.host(a.queue[0])
+		if h.is_empty() or not h.work.is_empty() or float(h.wear) < 1:
+			a.queue.pop_front()
+			a.revision += 1
+		elif _apply_service(s,h.id).ok:
+			h.work.staff = true
+			a.queue.pop_front()
+			a.revision += 1
+	if a.operator and s.tick % 30 == 0 and not _busy(s,"operator"):
+		var m := compute(s)
+		for c in s.contracts:
+			if not c.has("mig") and c.state == "active" and m.contracts[c.id].quality < 0.95 and _auto_move(s,c,m):
+				break
+
+
+func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
+	var best := ""
+	var headroom := -1.0
+	for h in s.hosts:
+		var x: Dictionary = m.hosts[h.id]
+		var free := float(x.cpu_cap) - float(x.cpu_req) - float(content.services[c.service].cpu)
+		if h.id != c.host and x.on and free > headroom and free >= 0 and _fit_error(s,h.id,c.service,true,c.id).is_empty():
+			headroom = free
+			best = h.id
+	if best.is_empty():
+		return false
+	var cmd := {"type":"move","contract":c.id,"host":best}
+	var trial := s.duplicate_state()
+	trial.contract(c.id).host = best
+	var after := compute(trial)
+	if after.peak_watts > s.power_limit_w or after.contracts[c.id].quality <= m.contracts[c.id].quality:
+		return false
+	if not _apply(s,cmd).ok:
+		return false
+	c.mig.staff = true
+	return true
