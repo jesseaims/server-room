@@ -1,6 +1,6 @@
 # PROGRESS — Server Room
 
-Ultimo aggiornamento: 13/12/2026 · Versione progetto 0.4.0 · Godot 4.7.2 stable (Mobile)
+Ultimo aggiornamento: 13/12/2026 · Versione progetto 0.5.0 · Godot 4.7.2 stable (Mobile)
 
 ## Stato in breve
 
@@ -10,8 +10,32 @@ Ultimo aggiornamento: 13/12/2026 · Versione progetto 0.4.0 · Godot 4.7.2 stabl
 | 1 • Simulazione della camera | **Completata** | Tutti i test numerici della sezione 3 e 8 passano; rollback e determinismo verificati |
 | 2 • Demo Windows | **Completata e provata dal giocatore** | Entrambe le strade completabili, build Windows x86_64 esportata e provata |
 | 3 • Economia dei clienti | **Completata e provata dal giocatore** (troppo lenta: corretta in fase 4) | Bacheca, reputazione, penali, rinnovi, picchi, consegne, scadenze, registro giornaliero |
-| 4 • Dal garage alla sala server | **Completata, in attesa del playtest** | Trasloco, calore, usura, componenti, rack, pacchetti, imprevisti |
-| 5 e successive | Non iniziate | |
+| 4 • Dal garage alla sala server | **Provata dal giocatore** | Trasloco, calore, usura, componenti, rack, pacchetti, imprevisti |
+| 5 • Gestione avanzata | **Build per il playtest** | Campagna completata dal simulatore, durata obiettivo ancora aperta |
+| 6 e successive | Non iniziate | |
+
+## Fase 5 • Verifiche del 13/12/2026
+
+**Correzioni dal playtest.** Nodo calcolo a 6.000 cr, streaming, distribuzione e backup dalla sala. La dotazione di 250 Mbps resta disponibile. Le zone mostrano watt residui, soglie, temperatura prevista e anteprima di entrambe le destinazioni quando si sposta il raffreddamento.
+
+**Progressione.** Datacenter da 24 posti e sei zone, personale, UPS, regole Eco, usura e qualità, ricerca in tre rami, repliche e critici. La sede regionale è rappresentata accanto al datacenter con 12 posti climatizzati dedicati ai nodi. Usa rete e alimentazione distinte. I dati dei clienti e il saldo sono comuni. Il finale misura tre critici per 600 secondi, incluso il blackout da 90 secondi. Dopo la vittoria si continua liberamente.
+
+**Test automatici.** Godot 4.7.2, zero errori di compilazione e 8.594 verifiche riuscite con l’opzione aggiuntiva copia (due verifiche su una copia privata isolata). Test di salvataggi precedenti, esperienza termica, personale, carica, priorità, budget, ripristino Eco, ricerca, firma, quinto secondo di subentro, ricavo unico, corrente regionale, prova su copia e vittoria con migrazione. Clic simulati a 1440×900 e 1024×600 per ingresso nella gestione, tecnico, attivazione Eco e avvio della sfida. I restanti comandi avanzati sono verificati in simulazione o per ispezione, senza una copertura completa dei clic.
+
+**Campagna prudente dalla vittoria in camera.** Tempi simulati a 1×. Il criterio soldi fermi misura il periodo consecutivo più lungo in cui il saldo copre gli articoli acquistabili senza acquisti utili. Un annuncio conta dopo una firma.
+
+| Seme | Datacenter | Regionale | Vittoria | Soldi fermi | Reputazione finale |
+|---|---:|---:|---:|---:|---:|
+| 3 | 1:03:01 | 1:38:46 | 1:49:00 | 9:45 | 0 |
+| 11 | 1:01:31 | 1:38:01 | 1:48:15 | 7:15 | 29 |
+| 29 | 1:03:31 | 1:38:16 | 1:48:30 | 5:00 | 9 |
+| 47 | 0:56:01 | 1:32:01 | 1:42:15 | 9:45 | 7 |
+
+Sul seme 3 nei primi 80 minuti la pausa massima fra acquisti è 7 minuti e quella con soldi fermi 4:45. Le strategie espansiva e playtest sullo stesso seme vincono in 1:49:15 e 1:49:00. Il profilo playtest è una variante automatica, non una riproduzione delle azioni umane. Le 6–7 ore attive restano da raggiungere. I giocatori automatici concentrano la protezione sui tre critici, con molte penalità sugli altri clienti e saldi finali elevati. Da riequilibrare dopo il playtest. La versione 0.5.0 non include il recupero offline.
+
+**Build e verifica visiva.** Esportazione Windows con profilo isolato e template locali. Cattura a 1440×900 con 11 verifiche OK, inclusi datacenter, gestione, seconda sede e ripresa. La cattura prepara requisiti di prova per la sede regionale. La campagna automatica li ottiene giocando. Esaminate 23 immagini della build e gli stati della fase 5 sul progetto anche a 1024×600 e al 140%. Corretto un riferimento al monitor liberato durante il passaggio al datacenter. Avvio normale con copia privata, finestra reattiva a 10 s e chiusura con codice 0. Hash SHA-256 di principale e backup identici prima e dopo la build. Nessuna pubblicazione. Mancano playtest umano della fase 5, ascolto e misure FPS.
+
+## Storico delle versioni 0.1–0.4
 
 ## Cosa è giocabile adesso
 
@@ -180,7 +204,7 @@ Risultato: **8416 verifiche, 0 fallite** (circa 6600 controllano una per una le 
 - Un solo slot di salvataggio (come da specifica per la demo); solo italiano.
 - Sistemi della fase 5 (personale, UPS, automazione, datacenter, ricerca, repliche) e progressi offline intenzionalmente assenti.
 
-## Prossimo passo
+## Prossimo passo previsto alla fine della fase 4
 
 1. Playtest della fase 4 dalla partita esistente: il ritmo regge anche a 3×?
 2. **Fase 5**, partendo dal formato di salvataggio 3: datacenter, personale, automazione, UPS, repliche.

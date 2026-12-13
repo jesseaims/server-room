@@ -1,6 +1,6 @@
 # Server Room
 
-Gestionale idle in 3D: si parte da un vecchio PC in camera da letto e si costruisce, un cliente alla volta, una piccola sala server. Questa è la **demo delle fasi 0–4** descritta in [SERVER_ROOM.md](SERVER_ROOM.md); lo stato reale del lavoro è in [PROGRESS.md](PROGRESS.md).
+Gestionale idle in 3D: si parte da un vecchio PC in camera da letto e si costruisce, un cliente alla volta, una rete regionale. Questa è la **versione 0.5.0 per il playtest della fase 5** descritta in [SERVER_ROOM.md](SERVER_ROOM.md); lo stato reale del lavoro è in [PROGRESS.md](PROGRESS.md).
 
 ## Versione di Godot (fissata)
 
@@ -45,7 +45,7 @@ Test automatici senza finestra (simulazione, salvataggi, bilanciamento, testi, a
 & $godot --headless --path . -s res://tests/run_tests.gd; "exit code: $LASTEXITCODE"
 ```
 
-Ritmo della partita con un giocatore automatico, due ore simulate su quattro semi casuali:
+Ritmo della partita con un giocatore automatico, quattro semi dalla vittoria in camera fino al finale, con limite di quattro ore simulate:
 
 ```powershell
 & $godot --headless --path . -s res://tests/campaign.gd
@@ -74,7 +74,26 @@ New-Item -ItemType Directory -Force build\windows | Out-Null
 
 > **Stato export:** eseguito e provato il 13/12/2026. Il gioco si avvia da `build\windows\ServerRoom.exe`; `ServerRoom.pck` deve restare nella stessa cartella. I template ufficiali 4.7.2 sono in `%APPDATA%\Godot\export_templates\4.7.2.stable\` (solo Windows x86_64). Su un altro PC di sviluppo: *Editor → Manage Export Templates → Download and Install*.
 
+## Fase 5
+
+Dalla sala server apri **Stanza → Gestione avanzata** per personale, UPS e regole. Autorizza il tecnico dalle schede delle macchine. In **Stanza** scegli una zona per vedere i watt residui, le temperature previste e spostare ventole e climatizzatori.
+
+Con tre rack contenenti almeno un nodo ciascuno, 45 di reputazione e 12.000 cr, apri **Acquisti** e pianifica il datacenter. Nel laboratorio imposta la quota CPU e premi **Applica quota CPU**. Continuità I e reputazione 60 aprono i critici. La firma assegna una riserva compatibile. Dopo due critici conclusi con successo puoi aprire la sede regionale per 35.000 cr. Acquista i nodi regionali dal foglio di gestione e sblocca Continuità II per le repliche tra sedi.
+
+Per il finale prepara tre critici, controlla il rinnovo, crea le riserve regionali e prova la simulazione. La prova su copia usa le scelte già fatte. Nella sfida puoi ancora spostare i primari durante i 60 secondi di preavviso. Anche gli altri clienti subiscono il blackout.
+
+Prove aggiuntive da PowerShell
+
+```powershell
+& $godot --headless --path . -s res://tests/run_tests.gd -- --sites
+& $godot --headless --path . -s res://tests/campaign.gd -- singola playtest
+& $godot --headless --path . -s res://tests/campaign.gd -- singola espansiva
+& $godot --path . res://tests/ui_states.tscn -- CARTELLA fase5
+```
+
 ## Salvataggi e impostazioni
+
+Lo schema 4 legge gli schemi 1–3. Conserva una copia separata prima di riprendere una partita con la nuova versione se vuoi tornare alla 0.4.0.
 
 - Partita: `%APPDATA%\Godot\app_userdata\Server Room\save.json` con backup `save.bak.json`. Un file corrotto viene rinominato e messo da parte (`*.corrupt.<timestamp>`), mai cancellato.
 - Impostazioni: `settings.cfg` nella stessa cartella.

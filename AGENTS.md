@@ -1,8 +1,8 @@
 # Server Room: passaggio di consegne
 
-Aggiornato il 13/12/2026, versione 0.4.0. Scritto per l'agente che prosegue il lavoro (Codex).
+Aggiornato il 13/12/2026, versione 0.5.0. Scritto per l'agente che prosegue il lavoro (Codex).
 
-Gestionale 3D in Godot: da un vecchio PC in camera da letto si arriva a una rete di sedi. Le fasi 0–4 sono fatte. **Si riparte dalla fase 5.**
+Gestionale 3D in Godot: da un vecchio PC in camera da letto si arriva a una rete di sedi. Fase 5 disponibile nel ramo locale fase-5. **Attendere il playtest e l’autorizzazione prima della fase 6.**
 
 ## 1. Da leggere prima di toccare il codice
 
@@ -20,7 +20,7 @@ In caso di conflitto valgono, nell'ordine: le richieste del giocatore, i valori 
 - «Non dichiarare una build funzionante senza averla provata. Non pubblicare nulla e non acquistare asset.»
 - Conserva il lavoro esistente compatibile. Correggi i test a ogni fase e aggiorna PROGRESS.md.
 - Non scaricare file o programmi senza chiedere prima.
-- Fai **una fase alla volta** e fermati per il playtest. Il giocatore ha autorizzato fino alla fase 4: chiedi conferma prima di iniziare la 5, se non te l'ha già data.
+- Fai **una fase alla volta** e fermati per il playtest. Il giocatore ha autorizzato fino alla fase 5.
 - **Il ritmo conta più delle funzioni.** Il giocatore ha trovato la fase 3 «molto noiosa» a 3×: soldi fermi e niente da comprare. Vuole almeno 6–7 ore di gioco attivo, riempite da decisioni e non da attese.
 - L'interfaccia approvata è lo stile «Contratto»: fogli bianchi, testo blu, avvisi rosa, linguette in basso, firma sulla riga. Sostituisce i colori scuri del §4 della specifica.
 
@@ -41,7 +41,7 @@ $godot = "C:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe"
 | Importare (dopo nuovi file) | `& $godot --headless --path . --import` |
 | Compilazione degli script | `& $godot --headless --path . -s res://tests/check_scripts.gd` |
 | Tutti i test (pochi minuti) | `& $godot --headless --path . -s res://tests/run_tests.gd` |
-| Ritmo: due ore simulate, 4 semi | `& $godot --headless --path . -s res://tests/campaign.gd` |
+| Ritmo: fino al finale, 4 semi | `& $godot --headless --path . -s res://tests/campaign.gd` |
 | Ritmo: un seme, elenco acquisti | aggiungi `-- --log` |
 | Provare prezzi senza cambiare i dati | aggiungi `-- --log node_compute=9000 rack=600` |
 | Tempi della simulazione | `& $godot --headless --path . -s res://tests/perf.gd` |
@@ -59,7 +59,7 @@ Ambiente: Godot 4.7.2 stable, renderer Mobile, Windows 11. I template di export 
 |---|---|
 | `data/demo.json` | Tutti i numeri: sedi, macchine, servizi, bacheca, calore, usura, imprevisti |
 | `data/locale/it.json` | Tutti i testi |
-| `sim/game_state.gd` | Stato unico della partita, salvataggio (`SCHEMA_VERSION` 3), caricamento delle versioni vecchie |
+| `sim/game_state.gd` | Stato unico della partita, salvataggio (`SCHEMA_VERSION` 4), caricamento delle versioni vecchie |
 | `sim/simulation.gd` | Tick da 1 s, comandi, anteprime, contratti, calore, acquisti |
 | `sim/site_rules.gd` | Posti, zone, unità nei rack |
 | `sim/content.gd` | Carica e controlla `demo.json` |
@@ -89,14 +89,20 @@ Regole tecniche da conoscere:
 |---|---|
 | 0 Fondamenta, 1 Simulazione, 2 Demo Windows | Fatte, provate dal giocatore |
 | 3 Economia dei clienti | Fatta, provata: era troppo lenta, corretta nella 4 |
-| 4 Dal garage alla sala server | Fatta, build provata con clic simulati. **Manca il playtest del giocatore** |
-| 5 Gestione avanzata e finale | Da fare, prossima |
+| 4 Dal garage alla sala server | Provata dal giocatore, riscontro recepito nella fase 5 |
+| 5 Gestione avanzata e finale | Build 0.5.0 provata, in attesa del playtest |
 | 6 Idle e bilanciamento | Da fare |
 | 7 Edizione Windows | Da fare |
 | 8 Adattamento touch | Da fare |
 | 9 iOS su dispositivo | Da fare, richiede un Mac |
 
-Ultima verifica reale (13/12/2026): 8.416 verifiche, 0 fallite. Build 0.4.0 esportata e provata a 1440×900, 1280×720, 1560×720 e 1920×1080, senza errori. Una copia della partita del giocatore (giorno 4, 1.723 cr) si carica e arriva in sala.
+Verifica della 0.5.0 del 13/12/2026 documentata in PROGRESS.md. 8.594 verifiche incluse due su copia privata, zero fallite. Export e cattura Windows, avvio normale isolato, hash invariati. I dati avanzati sono in GameState.ops. Gli host regionali usano remote e posti da 24 a 35. Il campo standby dei contratti punta alla riserva. Il laboratorio e la gestione sono in ui/site_panels.gd.
+
+**Prima della fase 6** raccogli il riscontro su calore, redditività del nodo, contratti di rete, ricerca, preavviso e qualità dei clienti esclusi dal finale. Durata simulata 102–109 minuti dalla fine della camera e fino a 9:45 con soldi fermi. Non è raggiunto il traguardo delle 6–7 ore. Mancano FPS, ascolto e prova su altri PC.
+
+### Storico della versione 0.4.0
+
+Verifica precedente (13/12/2026): 8.416 verifiche, 0 fallite. Build 0.4.0 esportata e provata a 1440×900, 1280×720, 1560×720 e 1920×1080, senza errori. Una copia della partita del giocatore (giorno 4, 1.723 cr) si carica e arriva in sala.
 
 ### Problemi aperti
 
@@ -105,7 +111,7 @@ Ultima verifica reale (13/12/2026): 8.416 verifiche, 0 fallite. Build 0.4.0 espo
 3. Il giocatore automatico arriva a circa 100 contratti: verificare se per una persona è troppo da gestire.
 4. FPS mai misurati, audio mai ascoltato, build provata su un solo PC, eseguibile non firmato.
 
-## 7. Fasi mancanti
+## 7. Specifiche di riferimento delle fasi 5–9
 
 ### Prima di iniziare la fase 5
 
@@ -204,7 +210,15 @@ Controlli:
 11. [ ] PROGRESS.md, README.md e questo file aggiornati, distinguendo test automatici, ispezione del codice e verifica visiva.
 12. [ ] Resoconto al giocatore: cosa è cambiato, cosa non è stato provato, cosa deve provare lui.
 
-## 9. Cosa deve provare il giocatore adesso (fase 4)
+## 9. Playtest attuale della fase 5
+
+- [ ] Ripresa, nodo da 6.000 cr, rack occupati e spostamento del raffreddamento.
+- [ ] Tre contratti di rete, personale, UPS e budget delle regole.
+- [ ] Trasloco, ricerca, replica, critici e apertura regionale.
+- [ ] Prova su copia, migrazione preventiva e vittoria.
+- [ ] Durata reale a 3×, pause e qualità dei clienti rimasti nel datacenter.
+
+### Checklist storica della fase 4
 
 - [ ] *Continua* dalla partita esistente e trasloco in garage
 - [ ] Posizionare una macchina e una ventola cliccando nella stanza
