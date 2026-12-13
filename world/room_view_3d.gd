@@ -93,6 +93,7 @@ var _site := ""
 var _chair_at := Vector3.ZERO
 var _ghosts: Node3D
 var _spots: Array = []
+var _annex := false
 var _zone_mats: Array[StandardMaterial3D] = []
 var _places: Dictionary = {}
 var _build_mode := false
@@ -575,8 +576,17 @@ func _build_sign() -> void:
 
 ## Aggiorna la scena dallo stato simulato e dalle metriche derivate.
 func apply_snapshot(s: GameState, m: Dictionary, load_history: Array) -> void:
-	if s.site != _site:
+	if s.site != _site or _annex != bool(s.ops.regional):
+		_annex = s.ops.regional
 		_build_site(s.site)
+		if _annex:
+			_box(Vector3(4,0.24,7),0.05,"slab",Vector3(7.1,-0.13,0))
+			_box(Vector3(4,0.02,7),0.004,"tile",Vector3(7.1,-0.01,0))
+			for i in 12:
+				var p := _cell_transform(i+24).origin
+				_box(Vector3(0.82,0.68,0.85),0.02,"steel_dark",p-Vector3(0,0.34,0))
+				_box(Vector3(0.65,0.08,0.02),0.004,"wall_band",p+Vector3(0,-0.15,0.43))
+			rig.frame_site(Vector3(2,0.6,0),15,17,7)
 	_tripped = s.tripped
 	var hosts_m: Dictionary = m["hosts"]
 	var animate := not towers.is_empty()
@@ -633,6 +643,8 @@ func _drop_missing(d: Dictionary, seen: Dictionary) -> void:
 
 
 func _cell_transform(cell: int) -> Transform3D:
+	if cell >= 24:
+		return Transform3D(Basis(), Vector3(6.1+(cell-24)%3,0.68,-2.4+floorf(float(cell-24)/3)*1.5))
 	var cells: Array = _layout()["cells"]
 	var c: Array = cells[clampi(cell, 0, cells.size() - 1)]
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(c[1]))), c[0])

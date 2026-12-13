@@ -530,3 +530,21 @@ func test_replica() -> void:
 	s.host("h3").on = true
 	ok(sim,{"type":"move","contract":c.id,"host":"h3"})
 	eq(s.contracts.back().standby,"h4","rientro manuale")
+
+
+func test_region() -> void:
+	var sim := datacenter(content)
+	var s := sim.state
+	s.balance = 80000
+	check(not sim.execute({"type":"ops","action":"regional"}).ok,"richiede due critici")
+	s.ops.completed = 2
+	ok(sim,{"type":"ops","action":"regional"})
+	ok(sim,{"type":"ops","action":"remote"})
+	var id := str(s.hosts.back().id)
+	s.incident = {"kind":"outage","start":s.tick}
+	var m := sim.compute()
+	check(m.hosts[id].on and not m.hosts.h1.on,"alimentazione indipendente")
+	eq(m.rent,300.0,"due affitti")
+	eq(s.balance,43800.0,"accesso e nodo")
+	var copy := s.duplicate_state()
+	check(copy.ops.regional and copy.host(id).remote,"sedi al caricamento")

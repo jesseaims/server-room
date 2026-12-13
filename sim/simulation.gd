@@ -39,7 +39,7 @@ func compute(s: GameState = null) -> Dictionary:
 	var outage := external_outage(s)
 	for h in s.hosts:
 		var hid: String = str(h["id"])
-		powered[hid] = (not outage or (s.ops.charge > EPS and hid in s.ops.protected)) and bool(h["on"]) and not s.tripped and not bool(h["broken"]) and (h["work"] as Dictionary).is_empty()
+		powered[hid] = (h.get("remote",false) or not outage or (s.ops.charge > EPS and hid in s.ops.protected)) and bool(h["on"]) and (not s.tripped or h.get("remote",false)) and not bool(h["broken"]) and (h["work"] as Dictionary).is_empty()
 		hosts_m[hid] = {"cpu_req": 0.0, "ram_used": 0.0, "disk_used": 0.0, "net_req": 0.0, "cpu_peak": 0.0}
 	var net_demand := 0.0
 	var traffic := float(content.incidents["traffic_mult"]) if incident_active(s, "traffic") else 1.0
@@ -69,6 +69,16 @@ func compute(s: GameState = null) -> Dictionary:
 				if powered[c.standby]:
 					backup.net_req += float(svc.net)*traffic*0.1
 					net_demand += float(svc.net)*traffic*0.1
+	var region: Dictionary = content.economy.regional
+	var remote_net := 0.0
+	var remote_w := 0.0
+	var remote_income := 0.0
+	if s.ops.regional:
+		for h in s.hosts:
+			if h.get("remote",false):
+				remote_net += float(hosts_m[h.id].net_req)
+		net_demand = maxf(0, net_demand - remote_net)
+	var remote_factor := minf(1, float(region.net)/maxf(EPS,remote_net))
 	var fnet := 1.0 if net_demand <= 0.0 else minf(1.0, s.bandwidth_mbps / net_demand)
 	var place := SiteRules.site(content, s)
 	var cooling_w := 0.0
@@ -106,7 +116,8 @@ func compute(s: GameState = null) -> Dictionary:
 			hm.cpu_req = req
 			var dynamic := float(model.w_dynamic) * (0.9 if s.ops.efficiency >= 1 else 1.0)
 			w = float(model["w_base"]) * float(prof["base_mult"]) + dynamic * minf(1.0, minf(req / float(model["cpu"]), limit * thermal))
-			peak_watts += float(model["w_base"]) * float(prof["base_mult"]) + dynamic * minf(1.0, minf(float(hm["cpu_peak"]) / float(model["cpu"]), limit * thermal))
+			if not h.get("remote",false):
+				peak_watts += float(model["w_base"]) * float(prof["base_mult"]) + dynamic * minf(1.0, minf(float(hm["cpu_peak"]) / float(model["cpu"]), limit * thermal))
 		hm["on"] = powered[hid]
 		hm["watts"] = w
 		hm["cpu_cap"] = cap
@@ -119,7 +130,10 @@ func compute(s: GameState = null) -> Dictionary:
 		if zone >= 0 and zone < zones_m.size():
 			zones_m[zone]["it"] = float(zones_m[zone]["it"]) + w
 		hm["load"] = 0.0 if not powered[hid] else minf(1.0, req / maxf(cap, EPS))
-		watts += w
+		if h.get("remote",false):
+			remote_w += w
+		else:
+			watts += w
 	var ambient := float(content.heat["ambient"]) + (float(content.incidents["heat_degrees"]) if incident_active(s, "heat") else 0.0)
 	for z in zones_m:
 		z["target"] = ambient + float(content.heat["per_watt"]) * maxf(0.0, float(z["it"]) - float(z["cooling"]))
@@ -139,25 +153,35 @@ func compute(s: GameState = null) -> Dictionary:
 			bottleneck = "off"
 		else:
 			var fcpu: float = hosts_m[hid]["fcpu"]
-			q = minf(fcpu, fnet)
+			var network := remote_factor if s.ops.regional and is_remote(s,hid) else fnet
+			q = minf(fcpu, network)
 			if q < 1.0 - EPS:
-				bottleneck = ("heat" if bool(hosts_m[hid]["throttled"]) else "cpu") if fcpu <= fnet else "net"
+				bottleneck = ("heat" if bool(hosts_m[hid]["throttled"]) else "cpu") if fcpu <= network else "net"
 		# I lavori a consegna non producono ricavo continuo.
 		var rev := 0.0 if svc.has("job") else contract_pay(c) * q
 		revenue += rev
+		if s.ops.regional and is_remote(s,hid):
+			remote_income += rev
 		if q >= 1.0 - EPS:
 			full_quality += 1
 		if q > 0.0:
 			serving += 1
 		contracts_m[cid] = {"quality": q, "bottleneck": bottleneck, "revenue": rev}
 	var charging := s.clock_started
-	var energy := watts * energy_rate(s) if charging else 0.0
+	var energy := (watts + remote_w) * energy_rate(s) if charging else 0.0
 	var fee := float(content.economy["network_fee_cr_min"]) + float(content.site_rules["level_fee"]) * float(s.levels["net"]) if charging else 0.0
 	for role in content.economy.staff:
 		if s.ops[role] and charging:
 			fee += float(content.economy.staff[role])
 	var rent := float(place["rent"]) if charging and not s.rent_relief else 0.0
+	var remote_margin := remote_income - remote_w * energy_rate(s)
+	if s.ops.regional and charging:
+		var extra := 0.0 if s.rent_relief else float(region.rent)
+		rent += extra
+		fee += float(region.fee)
+		remote_margin -= extra + float(region.fee)
 	return {
+		"remote_w":remote_w,"remote_net":remote_net,"remote_margin":remote_margin,
 		"research":lab, "watts": watts,
 		"limit": s.power_limit_w,
 		"peak_watts": maxf(watts, peak_watts),
@@ -1545,6 +1569,8 @@ func _apply_place(s: GameState, cmd: Dictionary) -> Dictionary:
 	var h := s.host(str(cmd.get("host", "")))
 	if h.is_empty():
 		return _fail("err.host_unknown")
+	if h.get("remote",false):
+		return _fail("err.invalid")
 	if bool(h["on"]):
 		return _fail("err.must_be_off")
 	if not (h["work"] as Dictionary).is_empty():
@@ -1939,6 +1965,14 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 				a.protected.append(h.id)
 			else:
 				return _fail("err.ups")
+		"geo":
+			var c := s.contract(str(cmd.get("contract","")))
+			if c.is_empty() or is_remote(s,c.host) or c.has("mig") or is_job(c) or a.continuity < 2:
+				return _fail("err.replica")
+			for node in s.hosts:
+				if node.get("remote",false) and reserve(s,c,node.id):
+					return {"ok":true}
+			return _fail("reg.fail")
 		"replica":
 			var c := s.contract(str(cmd.get("contract","")))
 			if c.is_empty() or is_job(c) or c.has("mig") or s.ops.continuity < 1:
@@ -1977,6 +2011,32 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 			a[branch] += 1
 			if a.efficiency + a.operations + a.continuity == 6:
 				a.research = 0
+		"regional","remote":
+			var region: Dictionary = content.economy.regional
+			var open: bool = cmd.action == "regional"
+			if s.site != "dc" or a.completed < 2 or a.regional == open:
+				return _fail("err.needs")
+			var item := str(cmd.get("item","node_standard"))
+			if item not in ["node_standard","node_compute","node_archive"]:
+				return _fail("err.invalid")
+			var price := float(region.price) if open else content.item_price(item)
+			if s.balance < price:
+				return _fail("err.no_funds",{"missing":price-s.balance})
+			if open:
+				a.regional = true
+			else:
+				var slot := 24
+				while s.hosts.any(func(x: Dictionary) -> bool: return x.slot == slot):
+					slot += 1
+				if slot >= 24 + int(region.slots):
+					return _fail("err.no_slot")
+				var id := _free_id("h",s.hosts)
+				var node := GameState.new_host(id,item,slot,price)
+				node.remote = true
+				node.on = true
+				s.hosts.append(node)
+			s.balance -= price
+			_book(s,"purchases",price)
 		"staff":
 			var role := str(cmd.get("role",""))
 			if not content.economy.staff.has(role) or a.leaving.has(role):
@@ -2158,7 +2218,7 @@ func reserve(s: GameState, c: Dictionary, requested: String = "") -> bool:
 		c.standby = h.id
 		c.down = 0
 		var after := compute(s)
-		if after.contracts[c.id].quality >= 0.995 and after.fnet >= 0.995 and not after.overload:
+		if after.contracts[c.id].quality >= 0.995 and after.remote_net <= float(content.economy.regional.net) and after.fnet >= 0.995 and not after.overload:
 			return true
 		c.erase("standby")
 	if original != "":

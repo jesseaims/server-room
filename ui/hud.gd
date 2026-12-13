@@ -1768,6 +1768,8 @@ func _contract_card(c: Dictionary, _m: Dictionary) -> Control:
 func _move_controls(row: VBoxContainer, c: Dictionary) -> void:
 	if game.sim.state.ops.continuity > 0 and not c.has("mig") and not game.sim.is_job(c):
 		var cmd := {"type":"ops","action":"replica","contract":c.id}
+		if game.sim.state.ops.regional and game.sim.state.ops.continuity >= 2 and not game.sim.is_remote(game.sim.state,c.host):
+			sites.action(row,Loc.t("reg.send"),{"type":"ops","action":"geo","contract":c.id})
 		if c.has("standby"):
 			row.add_child(_para(Loc.t("rep.backup",{"h":game.host_name(c.standby)})))
 			sites.action(row,Loc.t("rep.swap"),{"type":"move","contract":c.id,"host":c.standby})

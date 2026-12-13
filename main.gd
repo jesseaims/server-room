@@ -474,6 +474,8 @@ func host_name(hid: String) -> String:
 	var h := sim.state.host(hid)
 	if h.is_empty():
 		return hid
+	if h.get("remote",false):
+		return Loc.t("reg.node",{"n":int(h.slot)-23})
 	var n: String = str(h.get("name", ""))
 	if not n.is_empty():
 		return n

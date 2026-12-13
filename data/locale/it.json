@@ -692,5 +692,15 @@
   "rep.backup": "Riserva · {h} · subentro in 5 s",
   "rep.swap": "Trasferisci ora sulla riserva",
   "rep.remove": "Rimuovi replica",
-  "ev.failover": "{n} passa sulla riserva {h}."
+  "ev.failover": "{n} passa sulla riserva {h}.",
+  "reg.title": "Rete regionale",
+  "reg.access": "{n}/2 critici conclusi · 12 posti climatizzati, 10 kW, 500 Mbps. Affitto 120 cr/min più 2 cr/min di rete.",
+  "reg.open": "Apri la seconda sede · 35.000 cr",
+  "reg.node": "Regionale · nodo {n}",
+  "reg.buy": "{i} · {p}",
+  "reg.used": "Regionale · {n}/12 posti · {w}/10.000 W · {b}/500 Mbps · margine {p}/min",
+  "reg.local": "Datacenter · margine {p}/min",
+  "reg.fixed": "Posto regionale climatizzato",
+  "reg.send": "Crea riserva regionale",
+  "reg.fail": "Nessun nodo regionale idoneo."
 }

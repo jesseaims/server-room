@@ -34,6 +34,8 @@ func temp(v: float) -> String:
 ## Descrive il posto di una macchina: zona e, per i nodi, rack e unità.
 func place_text(h: Dictionary) -> String:
 	var st := _sim().state
+	if h.get("remote",false):
+		return Loc.t("reg.fixed")
 	var zone := SiteRules.zone_of(_content(), st, h)
 	if zone < 0:
 		return ""
@@ -102,8 +104,11 @@ func host_extras(body: VBoxContainer, hid: String) -> void:
 		body.add_child(hud._btn(Loc.t("host.evacuate"), "", "", func() -> void: hud.game.evacuate(hid)))
 	var move := hud._btn(Loc.t("host.relocate"), "", "", func() -> void: hud.game.set_move_mode(hid))
 	move.disabled = bool(h["on"]) or working
-	body.add_child(move)
-	if bool(h["on"]):
+	if not h.get("remote",false):
+		body.add_child(move)
+	else:
+		move.free()
+	if bool(h["on"]) and not h.get("remote",false):
 		body.add_child(hud._para(Loc.t("host.relocate_off"), 14, UiTheme.MUTED))
 	if not bool(h["starter"]):
 		var sell := hud._btn(Loc.t("host.sell", {"p": Loc.cr(sim.resale_of(h), 0)}), "DangerButton", "", func() -> void: hud.game.sell(hid))
@@ -368,6 +373,8 @@ func operations() -> void:
 	rules_panel(body)
 	if s.site == "dc":
 		research_panel(body)
+	if s.site == "dc":
+		region_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
@@ -463,3 +470,21 @@ func research_panel(body: VBoxContainer) -> void:
 			var title_text := Loc.t("lab.%s%d" % [branch,level+1])
 			var cost := int(sim.content.economy.research.costs[level])
 			action(body,Loc.t("lab.unlock",{"t":title_text,"p":cost}),{"type":"ops","action":"tech","branch":branch})
+
+
+func region_panel(body: VBoxContainer) -> void:
+	var sim := _sim()
+	var s := sim.state
+	body.add_child(hud._section(Loc.t("reg.title")))
+	if not s.ops.regional:
+		body.add_child(hud._para(Loc.t("reg.access",{"n":s.ops.completed})))
+		var b := action(body,Loc.t("reg.open"),{"type":"ops","action":"regional"})
+		b.disabled = s.ops.completed < 2
+		return
+	var note := hud._para("")
+	body.add_child(note)
+	hud._live.append(func(m: Dictionary) -> void:
+		var n := s.hosts.filter(func(h: Dictionary) -> bool: return h.get("remote",false)).size()
+		note.text = Loc.t("reg.local",{"p":Loc.cr(m.margin-m.remote_margin)})+"\n"+Loc.t("reg.used",{"n":n,"w":Loc.num(m.remote_w),"b":Loc.num(m.remote_net),"p":Loc.cr(m.remote_margin)}))
+	for item in ["node_standard","node_archive","node_compute"]:
+		action(body,Loc.t("reg.buy",{"i":Loc.t("item.%s.name" % item),"p":Loc.cr(sim.price_of(item),0)}),{"type":"ops","action":"remote","item":item})
