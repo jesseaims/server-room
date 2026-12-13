@@ -377,3 +377,14 @@ func test_old_save() -> void:
 	ok(again, {"type": "relocate"})
 	steps(again, 100)
 	eq(again.state.site, "garage", "una partita della fase 3 arriva in garage")
+
+
+func test_movable_cooling() -> void:
+	var sim := hall(content)
+	check(sim.execute({"type":"buy","item":"fan","zone":0}).ok, "ventola in A")
+	var cmd := {"type":"cool_move","id":sim.state.cooling[0].id,"zone":1}
+	var balance := sim.state.balance
+	check(sim.execute(cmd).ok, "sposta in B")
+	eq(sim.state.balance, balance, "spostamento gratuito")
+	eq(sim.compute().zones[1].cooling, 150.0, "raffredda in B")
+	check(not sim.execute(cmd).ok, "destinazione invariata")

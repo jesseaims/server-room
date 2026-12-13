@@ -127,6 +127,9 @@ func zone(zone_i: int, m: Dictionary) -> void:
 	body.add_child(rows)
 	rows.add_child(steady)
 	rows.add_child(net)
+	var residual := hud._kv(Loc.t("zone.residual"), "")
+	rows.add_child(residual)
+	body.add_child(hud._para(Loc.t("zone.guide"), 15))
 	var advice := hud._status_line("info", UiTheme.TEXT_2, "")
 	body.add_child(advice)
 	hud._live.append(func(mm: Dictionary) -> void:
@@ -140,6 +143,7 @@ func zone(zone_i: int, m: Dictionary) -> void:
 		(gr["bar"] as MeterBar).set_values(t, float(c.heat["halt"]), target)
 		hud._set_row(steady, temp(target), temp_color(target, c))
 		hud._set_row(net, Loc.t("zone.heat_val", {"w": Loc.num(z["it"]), "c": Loc.num(z["cooling"])}))
+		hud._set_row(residual, Loc.watts(maxf(0, float(z.it) - float(z.cooling))))
 		var key := "zone.ok"
 		if target >= float(c.heat["halt"]):
 			key = "zone.halt"
@@ -171,6 +175,20 @@ func zone(zone_i: int, m: Dictionary) -> void:
 		var uid := str(u["id"])
 		row.add_child(hud._btn(Loc.t("zone.sell", {"p": Loc.cr(sim.resale_of(u), 0)}), "", "", func() -> void: hud.game.sell(uid)))
 		body.add_child(row)
+		for dest in sim.state.zones.size():
+			if dest == zone_i or SiteRules.cooling_in(sim.state, dest).size() >= int(c.heat.units_per_zone):
+				continue
+			var cmd := {"type": "cool_move", "id": uid, "zone": dest}
+			var note := hud._para("", 14)
+			body.add_child(note)
+			hud._live.append(func(metrics: Dictionary) -> void:
+				var a: Dictionary = metrics.zones[zone_i]
+				var b: Dictionary = metrics.zones[dest]
+				var factor := float(c.heat.per_watt)
+				var delta := float(c.cooling[kind].dissipates)
+				var ambient := float(a.target) - factor * maxf(0, float(a.it) - float(a.cooling))
+				note.text = Loc.t("zone.compare", {"a": letter(zone_i), "b": letter(dest), "t": temp(ambient + factor * maxf(0, float(a.it) - float(a.cooling) + delta)), "u": temp(ambient + factor * maxf(0, float(b.it) - float(b.cooling) - delta))}))
+			body.add_child(hud._btn(Loc.t("zone.move", {"z": letter(dest)}), "", "", func() -> void: hud.game.run(cmd)))
 	if SiteRules.cooling_in(sim.state, zone_i).size() < int(c.heat["units_per_zone"]):
 		for item: String in c.cooling:
 			body.add_child(cooling_offer(item, zone_i, m))

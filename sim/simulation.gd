@@ -5,7 +5,7 @@ extends RefCounted
 
 const EPS := 0.000001
 const MAX_TICKS_PER_ADVANCE := 30
-const CONFIG_COMMANDS := ["power", "profile", "sign", "suspend", "resume", "close", "move", "replace", "buy", "sell", "place", "service", "relocate", "protect", "keep"]
+const CONFIG_COMMANDS := ["cool_move", "power", "profile", "sign", "suspend", "resume", "close", "move", "replace", "buy", "sell", "place", "service", "relocate", "protect", "keep"]
 const STAGE_POWER_ON := 0
 const STAGE_SIGN := 1
 const STAGE_GOAL := 2
@@ -489,6 +489,8 @@ func _make_offer(s: GameState) -> Dictionary:
 	var fresh: Array = []
 	var repeated: Array = []
 	for service: String in content.board["names"]:
+		if int(content.services[service].get("order", 0)) > int(SiteRules.site(content, s)["order"]):
+			continue
 		var names: Array = (content.board["names"][service] as Array).filter(func(n: String) -> bool: return not used.has(n))
 		if names.is_empty():
 			if int(SiteRules.site(content, s)["order"]) < 2:
@@ -1040,6 +1042,15 @@ func _execute_config(cmd: Dictionary) -> Dictionary:
 func _apply(s: GameState, cmd: Dictionary) -> Dictionary:
 	var kind: String = str(cmd.get("type", ""))
 	match kind:
+		"cool_move":
+			var dest := int(cmd.get("zone", -1))
+			if dest < 0 or dest >= s.zones.size() or SiteRules.cooling_in(s, dest).size() >= int(content.heat["units_per_zone"]):
+				return _fail("err.no_slot")
+			for u in s.cooling:
+				if u.id == cmd.get("id") and u.zone != dest:
+					u.zone = dest
+					return {"ok": true}
+			return _fail("err.invalid")
 		"power":
 			var h := s.host(str(cmd.get("host", "")))
 			if h.is_empty():

@@ -125,6 +125,15 @@ func _think(sim: Simulation) -> Array:
 	if not r.is_empty() and bool(r["ready"]):
 		if bool(sim.execute({"type": "relocate"}).get("ok", false)):
 			bought.append("sede " + s.site)
+	# Distribuisci i carichi su tre rack prima di aumentare la densità.
+	if s.site == "hall" and s.balance >= 1500 and sim.compute().peak_watts + 320 <= s.power_limit_w:
+		if s.racks.size() < 3 and not _cold_rack(sim) and sim.execute({"type":"buy","item":"rack"}).ok:
+			bought.append("rack")
+		for rack in s.racks:
+			if SiteRules.used_units(content, s, rack.id) == 0:
+				if sim.execute({"type":"buy","item":"node_standard","rack":rack.id}).ok:
+					bought.append("node_standard")
+				break
 	var missed := ""
 	for o in s.board.duplicate() + sim.visible_offers():
 		var why := _sign(sim, str(o["id"]))

@@ -513,6 +513,12 @@ func _build_zones() -> void:
 		for s: float in [-1.0, 1.0]:
 			_box(Vector3(sz.x, 0.006, 0.022), 0.002, mat, c + Vector3(0, 0.004, s * sz.y * 0.5))
 			_box(Vector3(0.022, 0.006, sz.y), 0.002, mat, c + Vector3(s * sz.x * 0.5, 0.004, 0))
+		var label := Label3D.new()
+		label.text = String.chr(65 + i)
+		label.font_size = 56
+		label.rotation.x = -PI / 2
+		label.position = c + Vector3(0, 0.025, sz.y * 0.42)
+		_root.add_child(label)
 		_pick_body("zone%d" % i, Vector3(sz.x, 0.02, sz.y), c)
 
 

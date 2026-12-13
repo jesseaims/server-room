@@ -61,13 +61,16 @@
     "mini_pc": { "price": 340, "cpu": 6, "ram": 16, "disk": 200, "w_base": 25, "w_dynamic": 65, "units": 0 },
     "node_standard": { "price": 1200, "cpu": 16, "ram": 32, "disk": 500, "w_base": 100, "w_dynamic": 220, "units": 2 },
     "node_archive": { "price": 1500, "cpu": 8, "ram": 32, "disk": 4000, "w_base": 80, "w_dynamic": 140, "units": 3 },
-    "node_compute": { "price": 12000, "cpu": 48, "ram": 96, "disk": 800, "w_base": 160, "w_dynamic": 490, "units": 4 }
+    "node_compute": { "price": 6000, "cpu": 48, "ram": 96, "disk": 800, "w_base": 160, "w_dynamic": 490, "units": 4 }
   },
   "profiles": {
     "normal": { "limit": 1.0, "base_mult": 1.0 },
     "eco": { "limit": 0.5, "base_mult": 0.75 }
   },
   "services": {
+    "stream": { "order": 2, "cpu": 3, "ram": 6, "disk": 40, "net": 45, "pay": 85 },
+    "cdn": { "order": 2, "cpu": 3, "ram": 6, "disk": 150, "net": 60, "pay": 100 },
+    "backup": { "order": 2, "cpu": 3, "ram": 6, "disk": 350, "net": 30, "pay": 75 },
     "forum": { "cpu": 2, "ram": 4, "disk": 30, "net": 4, "pay": 32 },
     "radio": { "cpu": 4, "ram": 4, "disk": 20, "net": 10, "pay": 46, "peak": { "start": 420, "duration": 60, "cpu": 1, "net": 2 } },
     "archive": { "cpu": 1, "ram": 2, "disk": 80, "net": 3, "pay": 26 },
@@ -103,6 +106,9 @@
     "packs": { "site": 2, "weight": 0.35, "sizes": [3, 5, 10], "reputation": [0, 35, 55], "services": ["forum", "shop", "archive"] },
     "pack_names": ["pack_1", "pack_2", "pack_3", "pack_4", "pack_5", "pack_6"],
     "names": {
+      "stream": ["stream_1"],
+      "cdn": ["cdn_1"],
+      "backup": ["backup_1"],
       "forum": ["forum_1", "forum_2", "forum_3", "forum_4", "forum_5", "forum_6", "forum_7"],
       "radio": ["radio_1", "radio_2", "radio_3", "radio_4", "radio_5"],
       "archive": ["archive_1", "archive_2", "archive_3", "archive_4", "archive_5"],

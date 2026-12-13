@@ -476,7 +476,7 @@
   "item.node_archive.name": "Nodo archivio",
   "item.node_archive.desc": "8 CPU, 32 GB di RAM, 4.000 GB di disco. Da 80 a 220 W, 3U nel rack.",
   "item.node_compute.name": "Nodo calcolo",
-  "item.node_compute.desc": "48 CPU, 96 GB di RAM, 800 GB di disco. Da 160 a 650 W, 4U nel rack: vuole un climatizzatore.",
+  "item.node_compute.desc": "Rispetto a tre nodi standard risparmi 2U e fino a 310 W. 48 CPU, 96 GB di RAM, 800 GB di disco. Da 160 a 650 W, 4U nel rack: vuole un climatizzatore.",
   "item.rack.name": "Rack da 12U",
   "item.rack.desc": "Occupa un posto a pavimento e ospita nodi fino a 12 unità.",
   "item.fan.name": "Ventola",
@@ -623,5 +623,16 @@
   "item.ad.desc": "Rinnova subito le offerte in Bacheca, tranne quelle tenute da parte. Nello stesso giorno ogni annuncio costa il doppio del precedente.",
   "board.ad": "Pubblica un annuncio: nuove offerte, {p}",
   "devices.hot": "CPU al 70% per il calore, {w}",
-  "clients.more": "Mostra altri clienti ({n})"
+  "clients.more": "Mostra altri clienti ({n})",
+  "offer.stream_1.name": "Cinema in diretta",
+  "svc.stream.desc": "Trasmetti video in alta definizione.",
+  "offer.cdn_1.name": "Distribuzione giochi",
+  "svc.cdn.desc": "Distribuisci aggiornamenti ai giocatori.",
+  "offer.backup_1.name": "Copia remota",
+  "svc.backup.desc": "Riserva banda e spazio per i backup.",
+  "zone.move": "Sposta in {z}",
+  "zone.compare": "A regime dopo lo spostamento · {a} {t} / {b} {u}",
+  "zone.guide": "Ogni zona è indipendente. Ogni 100 W residui aggiungono 4,5 °C. Avviso a 34 °C, CPU al 70% a 38 °C, arresto a 45 °C. Recupero sotto 35 °C.",
+  "zone.residual": "Calore residuo",
+  "zone.full": "Nessuna zona libera per lo spostamento."
 }
