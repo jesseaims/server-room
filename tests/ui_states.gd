@@ -171,6 +171,11 @@ func _walk_sites(c: Content) -> void:
 	_g.set_build_mode(false)
 	_g.hud.show_clients("board")
 	await _shot("ye_pacchetto")
+	_g.sim.state.board = [load("res://tests/board_ui.gd")._offer(c, "shop")]
+	_g.hud.refresh_panel(true)
+	await _shot("ye_scelta")
+	_g.hud.panel_scroll.scroll_vertical = 250
+	await _shot("ye_nodi")
 	_g.hud.show_clients("active")
 	await _shot("yf_in_corso")
 	_g.hud.open_panel("balance")

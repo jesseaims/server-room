@@ -53,6 +53,9 @@ var _crit_sig := ""
 var _crit_compact := false
 var _close_cid := ""
 var _offer_host: Dictionary = {}
+var _board_pick := ""
+var _host_page := 0
+var _faces: Dictionary = {}
 var _signing := false
 ## Schede cliente costruite per volta: con cento clienti il foglio resta pronto.
 const CLIENTS_PAGE := 12
@@ -601,6 +604,10 @@ func _mark_tab(kind: String) -> void:
 	for k in nav_buttons:
 		var b: Button = nav_buttons[k]
 		b.set_pressed_no_signal(k == kind)
+		var fg := UiTheme.PAPER if k == kind else UiTheme.INK
+		var icon := b.get_child(0).get_child(0) as VIcon
+		icon.set_icon(icon.icon, fg)
+		(b.get_child(0).get_child(1) as Label).add_theme_color_override("font_color", fg)
 		b.custom_minimum_size.y = px(64 if k == kind else 54)
 
 
@@ -630,7 +637,7 @@ func _sheets() -> bool:
 func _panel_width() -> float:
 	var vs := root.get_viewport_rect().size
 	if _sheets():
-		return minf(px(628), vs.x * 0.56)
+		return minf(px(780), maxf(vs.x * 0.56, vs.x - px(392)))
 	return minf(px(400), vs.x * 0.5)
 
 
@@ -1425,10 +1432,11 @@ func _panel_clients(m: Dictionary) -> void:
 			if st.contracts.is_empty():
 				panel_body.add_child(_note_sheet(Loc.t("clients.none_active")))
 		"board":
-			for o in st.board:
-				grid.add_child(_offer_card(o, m))
-			for o in game.sim.visible_offers():
-				grid.add_child(_offer_card(o, m))
+			var offers: Array = []
+			offers.append_array(st.board)
+			offers.append_array(game.sim.visible_offers())
+			_offer_tabs(offers, m)
+			_board_footer(st)
 		"deadlines":
 			_deadlines(panel_body)
 	grid.visible = grid.get_child_count() > 0
@@ -1462,15 +1470,22 @@ func _clients_head() -> Control:
 		b.set_pressed_no_signal(k == _clients_tab)
 		b.pressed.connect(func() -> void: show_clients.call_deferred(k))
 		seg.add_child(b)
-	if _clients_tab == "board":
-		var gate := float(game.content.board["tiers"]["premium"]["reputation"])
-		v.add_child(_para(Loc.t("board.rep_low", {"r": Loc.num(st.reputation), "g": Loc.num(gate)}) if st.reputation < gate else Loc.t("board.rep_high", {"r": Loc.num(st.reputation)}), 15))
-		var price: float = game.sim.price_of("ad")
-		var ad := _btn(Loc.t("board.ad", {"p": Loc.cr(price, 0)}), "", "", func() -> void: game.run({"type": "buy", "item": "ad"}))
-		ad.tooltip_text = Loc.t("item.ad.desc")
-		ad.disabled = st.balance + Simulation.EPS < price
-		v.add_child(ad)
 	return p
+
+
+func _board_footer(st: GameState) -> void:
+	var sh := _sheet()
+	panel_body.add_child(sh[0])
+	var v: VBoxContainer = sh[1]
+	var gate := float(game.content.board["tiers"]["premium"]["reputation"])
+	v.add_child(_para(Loc.t("board.rep_low", {"r": Loc.num(st.reputation), "g": Loc.num(gate)}) if st.reputation < gate else Loc.t("board.rep_high", {"r": Loc.num(st.reputation)}), 15))
+	var price: float = game.sim.price_of("ad")
+	var ad := _btn(Loc.t("board.ad", {"p": Loc.cr(price, 0)}), "", "", func() -> void: game.run({"type": "buy", "item": "ad"}))
+	ad.tooltip_text = Loc.t("item.ad.desc")
+	ad.disabled = st.balance + Simulation.EPS < price
+	v.add_child(ad)
+	if ad.disabled:
+		v.add_child(_para(Loc.t("pick.funds")))
 
 
 func show_clients(tab: String) -> void:
@@ -1817,13 +1832,128 @@ func _suggested_host(oid: String) -> String:
 	return best
 
 
+func _offer_tabs(offers: Array, m: Dictionary) -> void:
+	if offers.is_empty():
+		panel_body.add_child(_note_sheet(Loc.t("pick.empty")))
+		return
+	var current: Dictionary = offers[0]
+	for o in offers:
+		if o.id == _board_pick:
+			current = o
+	if current.id != _board_pick:
+		_board_pick = current.id
+		_host_page = 0
+	var tabs := HFlowContainer.new()
+	panel_body.add_child(tabs)
+	for o in offers:
+		var oid := str(o.id)
+		var tab := _btn(game.offer_name(oid), "PrimaryButton" if oid == _board_pick else "SegmentButton")
+		tab.set_meta("offer_id", oid)
+		tab.pressed.connect(func() -> void:
+			if not _signing:
+				_board_pick = oid
+				_host_page = 0
+				refresh_panel.call_deferred(true))
+		tabs.add_child(tab)
+	panel_body.add_child(_offer_card(current, m))
+
+
+func _face(color: String) -> Texture2D:
+	var key := color + str(s)
+	if not _faces.has(key):
+		_faces[key] = UiTheme._svg(s, """<g stroke="#322255" stroke-width="2" stroke-linejoin="round">
+		<path fill="%s" d="M5 10L32 4L49 10V42L22 50L5 43Z"/>
+		<path fill="#fffaf0" d="M5 10L22 15V50L5 43Z"/>
+		<path fill="#322255" d="M26 19L45 14V30L26 35Z"/>
+		<path stroke="#fffaf0" stroke-linecap="round" fill="none" d="M30 24v2M41 21v2M34 28q2 2 4-1"/>
+		<path d="M27 41l10-3M10 19l7 2M10 24l7 2"/><circle fill="#acf1c8" cx="43" cy="37" r="2.6"/></g>""" % color, 54)
+	return _faces[key]
+
+
+func _machine_cards(v: VBoxContainer, o: Dictionary, m: Dictionary, hid: String, best: String) -> void:
+	var oid := str(o.id)
+	var hosts: Array = []
+	var blocked: Array = []
+	for host in game.sim.state.hosts:
+		if game.sim.fit_error(host.id, o.service).is_empty() and m.hosts[host.id].on:
+			hosts.append(host)
+		else:
+			blocked.append(host)
+	hosts.append_array(blocked)
+	for i in hosts.size():
+		if hosts[i].id == best:
+			hosts.push_front(hosts.pop_at(i))
+			break
+	var cols := 3 if _panel_width() >= px(630) else 2
+	if game.sim.state.board_next < 0 and _panel_width() >= px(560):
+		cols = 2 if _panel_width() >= px(720) else 1
+	var pages := ceili(float(hosts.size()) / cols)
+	_host_page = clampi(_host_page, 0, pages - 1)
+	if pages > 1:
+		v.add_child(_para(Loc.t("pick.pages", {"n":hosts.size(), "h":game.host_name(hid)})))
+		var nav_row := HFlowContainer.new()
+		v.add_child(nav_row)
+		for p in pages:
+			var page := _btn(str(p + 1), "PrimaryButton" if p == _host_page else "SegmentButton")
+			page.set_meta("host_page", p)
+			page.pressed.connect(func() -> void:
+				_host_page = p
+				refresh_panel.call_deferred(true))
+			nav_row.add_child(page)
+		v.add_child(_gap(6))
+	var row := _hbox(8)
+	v.add_child(row)
+	for i in range(cols * _host_page, mini(hosts.size(), cols * (_host_page + 1))):
+		var h: Dictionary = hosts[i]
+		var id := str(h.id)
+		var hm: Dictionary = m.hosts[id]
+		var err: String = game.sim.fit_error(id, str(o.service))
+		var chosen := hid == id
+		var b := _btn("")
+		b.set_meta("host_id", id)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon = _face(["#b79afa", "#8ce1c3", "#ffcb81"][i % 3] if err.is_empty() else "#efabb9")
+		var title: String = game.host_name(id)
+		var status := Loc.t("pick.selected" if chosen else "pick.ready")
+		if not err.is_empty():
+			status = Loc.t("pick.ram" if err == "err.ram" else "pick.disk")
+		elif not hm.on:
+			status = Loc.t("pick.off")
+		elif id == best and float(hm.cpu_cap) - float(hm.cpu_peak) >= float(game.content.services[o.service].cpu):
+			status = Loc.t("pick.best")
+		b.text = title + "\n" + status + "\n" + Loc.t("pick.free", {"c":Loc.num(maxf(0, hm.cpu_cap - hm.cpu_req)), "r":Loc.num(maxf(0, hm.ram_total - hm.ram_used))})
+		var place := sites.place_text(h)
+		if not place.is_empty():
+			b.text += "\n" + place
+		b.disabled = not err.is_empty()
+		b.add_theme_font_size_override("font_size", int(px(15)))
+		b.add_theme_font_override("font", UiTheme.font(700))
+		b.add_theme_color_override("font_color", UiTheme.ACCENT if chosen else Color("#146547"))
+		b.add_theme_color_override("font_disabled_color", UiTheme.FAULT)
+		for state_name in ["normal", "hover", "pressed", "disabled"]:
+			var bg := UiTheme.PINK if b.disabled else (UiTheme.TAB if state_name != "normal" else (UiTheme.WASH if chosen else UiTheme.PAPER))
+			var box := UiTheme.button_box(s, bg, UiTheme.ACCENT if chosen else UiTheme.RULE, 3 if chosen else 1)
+			box.set_content_margin_all(px(6))
+			b.add_theme_stylebox_override(state_name, box)
+		b.pressed.connect(func() -> void:
+			if not _signing:
+				_offer_host[oid] = id
+				refresh_panel.call_deferred(true))
+		row.add_child(b)
+	v.add_child(_gap(8))
+
+
 func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 	var oid: String = str(o["id"])
 	var st: GameState = game.sim.state
 	var svc: Dictionary = game.content.services[str(o["service"])]
+	var best := _suggested_host(oid)
 	var hid: String = str(_offer_host.get(oid, ""))
 	if st.host(hid).is_empty():
-		hid = _suggested_host(oid)
+		hid = best
 	var model: Dictionary = game.content.machines[str(st.host(hid)["model"])]
 	var sh := _sheet()
 	var v: VBoxContainer = sh[1]
@@ -1836,35 +1966,14 @@ func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 	elif bool(o.get("rush", false)):
 		cap = Loc.t("job.rush")
 	v.add_child(_lbl(cap, 15, UiTheme.TEXT_2))
-	v.add_child(_title(game.offer_name(oid), 24))
+	v.add_child(_title(Loc.t("pick.who", {"n":game.offer_name(oid)}) if pack == 1 else game.offer_name(oid), 24))
 	v.add_child(_gap(4))
 	v.add_child(_para(Loc.t("svc.%s.desc" % str(o["service"])) if posted else Loc.t("offer.%s.desc" % oid), 15))
 	v.add_child(_gap(10))
 	if pack > 1:
 		v.add_child(_para(Loc.t("pack.spread", {"s": Loc.t("pack.%s" % str(o["service"]))}), 15))
-	elif st.hosts.size() > 2:
-		v.add_child(sites.host_picker(hid, "", func(id: String) -> void:
-			_offer_host[oid] = id
-			refresh_panel.call_deferred(true)))
-		v.add_child(_gap(4))
-	elif st.hosts.size() > 1:
-		var seg := _hbox(4)
-		for h in st.hosts:
-			var hh: String = str(h["id"])
-			var b := Button.new()
-			b.theme_type_variation = "SegmentButton"
-			b.toggle_mode = true
-			b.text = game.host_name(hh)
-			b.clip_text = true
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.custom_minimum_size.y = px(44)
-			b.set_pressed_no_signal(hh == hid)
-			b.pressed.connect(func() -> void:
-				_offer_host[oid] = hh
-				refresh_panel.call_deferred(true))
-			seg.add_child(b)
-		v.add_child(seg)
-		v.add_child(_gap(4))
+	else:
+		_machine_cards(v, o, m, hid, best)
 	v.add_child(_kv(Loc.t("offer.cpu"), Loc.t("offer.cpu_val", {"n": Loc.num(svc["cpu"]), "t": int(model["cpu"])}) if pack == 1 else Loc.t("pack.cpu", {"n": Loc.num(float(svc["cpu"]) * pack)})))
 	v.add_child(_kv(Loc.t("offer.memory"), Loc.t("offer.memory_val", {"r": Loc.num(float(svc["ram"]) * pack), "d": Loc.num(float(svc["disk"]) * pack)})))
 	var pv: Dictionary = game.sim.preview({"type": "sign", "offer": oid, "host": hid})
@@ -1879,6 +1988,13 @@ func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 		var signed: Dictionary = pv.state_after.contracts.back()
 		v.add_child(_para(Loc.t("rep.backup",{"h":game.host_name(signed.standby)})))
 	var over := bool(a["overload"])
+	if pack == 1:
+		var after: Dictionary = a.hosts[hid]
+		var note := PanelContainer.new()
+		var box := UiTheme.button_box(s, Color("#FFE5A7"))
+		note.add_theme_stylebox_override("panel", box)
+		note.add_child(_para(Loc.t("pick.after", {"h":game.host_name(hid), "c":Loc.num(maxf(0, after.cpu_cap - after.cpu_req)), "r":Loc.num(after.ram_total - after.ram_used), "d":Loc.signed_cr(a.margin - m.margin)}), 16, UiTheme.INK))
+		v.add_child(note)
 	v.add_child(_kv(Loc.t("hud.power"), "%s / %s" % [Loc.num(a["watts"]), Loc.watts(a["limit"])], UiTheme.FAULT if over else UiTheme.TEXT))
 	v.add_child(_kv(Loc.t("hud.network"), "%s / %s Mbps" % [Loc.num(a["net_used"]), Loc.num(a["net_cap"])], UiTheme.WARN if float(a["net_used"]) > float(a["net_cap"]) + 0.001 else UiTheme.TEXT))
 	var goal := float(game.content.economy["goal_balance"])
@@ -1932,7 +2048,11 @@ func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(push)
 	var line := SignLine.new().setup(s, Loc.t("offer.signature"), Loc.t("sign.hand"), false)
-	line.tooltip_text = Loc.t("offer.sign_on", {"h": game.host_name(hid)})
+	line.text = Loc.t("offer.sign_on", {"h": game.host_name(hid)}) if pack == 1 else Loc.t("pick.pack")
+	line.theme_type_variation = "PrimaryButton"
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.y = px(48)
 	line.pressed.connect(func() -> void: _sign(line, {"type": "sign", "offer": oid, "host": hid}))
 	v.add_child(line)
 	v.add_child(_gap(8))

@@ -726,5 +726,19 @@
   "goal.final_sub": "Stanza → Gestione avanzata. Prepara tre critici.",
   "lab.apply": "Applica quota CPU",
   "zone.predicted": "A regime la CPU scenderà al 70%. Riduci il carico o aumenta la dissipazione.",
-  "auto.need_operator": "La regola resta in attesa finché non assumi un operatore."
+  "auto.need_operator": "La regola resta in attesa finché non assumi un operatore.",
+  "pick.empty": "Nessuna offerta disponibile.",
+  "pick.who": "Chi ospita {n}?",
+  "pick.best": "Consigliato",
+  "pick.off": "Spento",
+  "pick.selected": "Selezionato",
+  "pick.ready": "Disponibile",
+  "pick.disk": "Disco insufficiente",
+  "pick.ram": "RAM insufficiente",
+  "pick.free": "Liberi · {c} CPU · {r} GB RAM",
+  "pick.after": "Dopo la firma su {h} restano {c} CPU e {r} GB di RAM. Variazione del margine: {d}/min.",
+  "pick.pack": "Firma il pacchetto",
+  "pick.pages": "{n} macchine · Selezione attuale: {h}",
+  "pick.funds": "Saldo insufficiente per pubblicare un annuncio.",
+  "pick.move": "Scegli destinazione · {h}"
 }

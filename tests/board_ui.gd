@@ -28,7 +28,21 @@ func run(tree: SceneTree, game: Node) -> void:
 		_check(str(_hud.get("_clients_tab")) == "board", "la bacheca si apre")
 		# Le quattro offerte visibili: tre della bacheca più la radio iniziale e i forum liberi.
 		var want := sim.state.board.size() + sim.visible_offers().size()
-		_check(_all(_hud.get("panel"), func(n: Node) -> bool: return n is SignLine).size() == want, "una firma per offerta (%d)" % want)
+		var tabs := _all(_hud.get("panel"), func(n: Node) -> bool: return n.has_meta("offer_id"))
+		_check(tabs.size() == want, "una scheda per offerta (%d)" % want)
+		_check(_all(_hud.get("panel"), func(n: Node) -> bool: return n is SignLine).size() == 1, "una sola firma visibile")
+		var second: String = tabs[1].get_meta("offer_id")
+		await _click(tabs[1])
+		await _frames(4)
+		_check(_hud.get("_board_pick") == second, "cambio offerta")
+		await _click(_all(_hud.get("panel"), func(n: Node) -> bool: return n.has_meta("offer_id"))[0])
+		await _frames(4)
+
+		var card := _find("host_id", "h2")
+		_check(card != null, "PC 2 tra le destinazioni")
+		await _click(card)
+		await _frames(4)
+		_check(_hud.get("_offer_host").get(_hud.get("_board_pick")) == "h2", "selezione diretta di PC 2")
 
 		# Tieni da parte.
 		var pin := _button("board.pin")
@@ -42,6 +56,7 @@ func run(tree: SceneTree, game: Node) -> void:
 		await _tree.create_timer(1.0).timeout
 		await _frames(3)
 		_check(sim.state.contracts.any(func(c: Dictionary) -> bool: return c.has("tier")), "contratto firmato dalla bacheca")
+		_check(sim.state.contracts.any(func(c: Dictionary) -> bool: return c.host == "h2"), "firma sul PC scelto")
 
 		# Schede e linea temporale con i tre tipi di cliente.
 		_game.call("_start_with_state", signed_state(content), false)

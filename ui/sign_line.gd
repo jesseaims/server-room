@@ -29,6 +29,9 @@ func setup(s: float, label: String, signature: String, signed: bool) -> SignLine
 	_hand.add_theme_color_override("font_color", UiTheme.INK)
 	_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_hand)
+	if not signed:
+		_hand.add_theme_color_override("font_color", UiTheme.PAPER)
+		_clip.position.x = 0
 	if signed:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		focus_mode = Control.FOCUS_NONE
@@ -41,6 +44,11 @@ func _place() -> void:
 	if _clip == null:
 		return
 	var left := roundf(82.0 * _s)
+	if theme_type_variation == "PrimaryButton":
+		left = maxf(0, (size.x - _hand.get_minimum_size().x) / 2)
+		add_theme_color_override("font_color", Color(UiTheme.PAPER, 0 if ink > 0 else 1))
+		for key in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
+			add_theme_color_override(key, Color(UiTheme.PAPER, 0 if ink > 0 else 1))
 	var full := maxf(0.0, size.x - left)
 	# Con il testo grande la firma si rimpicciolisce invece di essere tagliata.
 	var fit := minf(1.0, full / maxf(_hand.get_minimum_size().x + 8.0 * _s, 1.0))

@@ -329,34 +329,30 @@ func crit_relocate() -> void:
 	hud._focus_later(stay)
 
 
-## Scelta della macchina con due frecce: regge bene anche venti nodi.
+## Elenco aperto su richiesta, anche quando ci sono molti clienti attivi.
 func host_picker(current: String, exclude: String, cb: Callable) -> Control:
-	var sim := _sim()
-	var ids: Array = []
-	for h in sim.state.hosts:
-		if str(h["id"]) != exclude:
-			ids.append(str(h["id"]))
-	var i := maxi(0, ids.find(current))
-	var row := hud._hbox(6)
-	for step: int in [-1, 1]:
-		var b := hud._btn("‹" if step < 0 else "›", "", "", func() -> void: cb.call(ids[posmod(i + step, ids.size())]))
-		b.custom_minimum_size = Vector2(hud.px(44), hud.px(44))
-		b.tooltip_text = Loc.t("picker.prev" if step < 0 else "picker.next")
-		b.disabled = ids.size() < 2
-		row.add_child(b)
-	var hm: Dictionary = hud.game.metrics["hosts"].get(current, {})
-	var l := hud._lbl("%s, %s" % [hud.game.host_name(current), Loc.t("picker.free", {"n": Loc.num(maxf(0.0, float(hm.get("cpu_cap", 0.0)) - float(hm.get("cpu_req", 0.0))))}) if bool(hm.get("on", false)) else Loc.t("host.off_short")], 16, UiTheme.TEXT, 700, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.clip_text = true
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	l.tooltip_text = l.text
-	l.mouse_filter = Control.MOUSE_FILTER_PASS
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(l)
-	row.move_child(l, 1)
-	return row
+	var box := hud._vbox(4)
+	var toggle := hud._btn(Loc.t("pick.move", {"h":hud.game.host_name(current)}), "SegmentButton")
+	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toggle.toggle_mode = true
+	box.add_child(toggle)
+	var choices := hud._vbox(4)
+	choices.visible = false
+	box.add_child(choices)
+	toggle.toggled.connect(func(open: bool) -> void:
+		choices.visible = open
+		if open and choices.get_child_count() == 0:
+			for h in _sim().state.hosts:
+				var id := str(h.id)
+				if id == exclude:
+					continue
+				var hm: Dictionary = hud.game.metrics.hosts[id]
+				var detail := Loc.t("pick.free", {"c":Loc.num(maxf(0, hm.cpu_cap - hm.cpu_req)), "r":Loc.num(maxf(0, hm.ram_total - hm.ram_used))}) if hm.on else Loc.t("pick.off")
+				var b := hud._btn("%s · %s\n%s" % [hud.game.host_name(id), detail, place_text(h)], "PrimaryButton" if id == current else "", "", func() -> void: cb.call(id))
+				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				choices.add_child(b)
+		hud._fit_panel.call_deferred())
+	return box
 
 
 func action(body: VBoxContainer, title: String, cmd: Dictionary) -> Button:
