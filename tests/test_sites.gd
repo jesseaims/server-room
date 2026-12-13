@@ -448,3 +448,38 @@ func test_ups() -> void:
 	steps(sim,120)
 	near(s.ops.charge,1,"ricarica")
 	eq(s.power_limit_w,5000.0,"contatore invariato")
+
+
+func test_rules() -> void:
+	var sim := hall(content)
+	var s := sim.state
+	s.host("h2").wear = 84
+	ok(sim,{"type":"ops","action":"rule","key":"wear","threshold":80,"budget":5})
+	steps(sim,2)
+	check(s.host("h2").work.is_empty(),"mai oltre il budget")
+	ok(sim,{"type":"ops","action":"rule","key":"wear","threshold":80,"budget":6,"priority":9})
+	sim.step()
+	eq(s.ops.rules.wear.budget,0.0,"addebito unico")
+	check(not s.host("h2").work.is_empty(),"intervento autorizzato")
+	s = sim.state
+	s.power_limit_w = 390
+	ok(sim,{"type":"ops","action":"rule","key":"eco","threshold":76})
+	steps(sim,5)
+	check(s.hosts.any(func(h: Dictionary) -> bool: return h.profile=="eco"),"Eco dopo 5 secondi")
+	s.power_limit_w = 5000
+	steps(sim,14)
+	check(s.hosts.any(func(h: Dictionary) -> bool: return h.profile=="eco"),"nessuna oscillazione")
+	steps(sim,35)
+	check(s.hosts.all(func(h: Dictionary) -> bool: return h.profile=="normal"),"ripristino")
+
+
+func test_priority() -> void:
+	var sim := hall(content)
+	var s := sim.state
+	s.power_limit_w = 510
+	ok(sim,{"type":"ops","action":"rule","key":"wear","threshold":80,"budget":20,"priority":1})
+	ok(sim,{"type":"ops","action":"rule","key":"eco","threshold":76,"priority":8})
+	steps(sim,4)
+	s.host("h1").wear = 90
+	sim.step()
+	check(s.host("h1").profile == "eco" and s.host("h1").work.is_empty(),"priorità Eco e blocco sulla stessa macchina")

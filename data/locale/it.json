@@ -663,5 +663,15 @@
   "err.ups": "Potenza massima oltre 1.000 W. Scollega una macchina.",
   "incident.outage": "Interruzione esterna",
   "incident.outage_soon": "Interruzione tra {t}. Verifica le assegnazioni UPS.",
-  "incident.outage_now": "Alimentazione interrotta per altri {t}."
+  "incident.outage_now": "Alimentazione interrotta per altri {t}.",
+  "auto.title": "Regole automatiche",
+  "auto.eco": "Potenza oltre soglia per 5 s → Eco",
+  "auto.wear": "Usura oltre soglia → manutenzione",
+  "auto.quality": "Qualità sotto soglia per 10 s → migra con operatore",
+  "auto.note": "Soglia %, priorità da 1 a 9 (9 prima) e budget residuo in cr. Il salvataggio autorizza la spesa indicata.",
+  "auto.save": "Attiva o aggiorna",
+  "auto.stop": "Disattiva",
+  "auto.log": "Ultime decisioni",
+  "auto.normal": "Ritorno sotto il 75% per 15 s",
+  "auto.row": "{s} s · {h} · {r} · {p}"
 }

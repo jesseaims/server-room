@@ -625,6 +625,8 @@ func step() -> void:
 		_step_migrations(state)
 		_step_incident(state)
 		_staff_step(state)
+		if not state.ops.rules.is_empty() or state.ops.get("eco",false):
+			_rules_step(state)
 	var m := compute()
 	if bool(m["overload"]) and state.protect:
 		_shed(state)
@@ -1097,6 +1099,7 @@ func _apply(s: GameState, cmd: Dictionary) -> Dictionary:
 			if str(h["profile"]) == p:
 				return _fail("err.same_state")
 			h["profile"] = p
+			h.erase("auto_eco")
 			_log(s, "profile", {"host": h["id"], "profile": p})
 			return {"ok": true, "host": h["id"]}
 		"sign":
@@ -1888,6 +1891,19 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 				a.protected.append(h.id)
 			else:
 				return _fail("err.ups")
+		"rule":
+			var key := str(cmd.get("key",""))
+			if key not in ["eco","wear","quality"]:
+				return _fail("err.invalid")
+			if cmd.get("remove",false):
+				a.rules.erase(key)
+			else:
+				var threshold := int(cmd.get("threshold",90))
+				var priority := int(cmd.get("priority",1))
+				var budget := float(cmd.get("budget",0))
+				if threshold < (76 if key == "eco" else 1) or threshold > 100 or priority < 1 or priority > 9 or not is_finite(budget) or budget < 0:
+					return _fail("err.invalid")
+				a.rules[key] = {"threshold":threshold,"priority":priority,"budget":budget,"seconds":0}
 		"staff":
 			var role := str(cmd.get("role",""))
 			if not content.economy.staff.has(role) or a.leaving.has(role):
@@ -1934,10 +1950,10 @@ func _staff_step(s: GameState) -> void:
 			h.work.staff = true
 			a.queue.pop_front()
 			a.revision += 1
-	if a.operator and s.tick % 30 == 0 and not _busy(s,"operator"):
+	if a.operator and not a.rules.has("quality") and s.tick % 30 == 0 and not _busy(s,"operator"):
 		var m := compute(s)
 		for c in s.contracts:
-			if not c.has("mig") and c.state == "active" and m.contracts[c.id].quality < 0.95 and _auto_move(s,c,m):
+			if s.tick >= int(s.host(c.host).get("locked",0)) and not c.has("mig") and c.state == "active" and m.contracts[c.id].quality < 0.95 and _auto_move(s,c,m):
 				break
 
 
@@ -1947,7 +1963,7 @@ func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
 	for h in s.hosts:
 		var x: Dictionary = m.hosts[h.id]
 		var free := float(x.cpu_cap) - float(x.cpu_req) - float(content.services[c.service].cpu)
-		if h.id != c.host and x.on and free > headroom and free >= 0 and _fit_error(s,h.id,c.service,true,c.id).is_empty():
+		if h.id != c.host and s.tick >= int(h.get("locked",0)) and x.on and free > headroom and free >= 0 and _fit_error(s,h.id,c.service,true,c.id).is_empty():
 			headroom = free
 			best = h.id
 	if best.is_empty():
@@ -1961,6 +1977,8 @@ func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
 	if not _apply(s,cmd).ok:
 		return false
 	c.mig.staff = true
+	s.host(best).locked = s.tick + 30
+	s.host(c.host).locked = s.tick + 30
 	return true
 
 
@@ -1978,3 +1996,61 @@ func _ups_load(s: GameState) -> float:
 	for id in s.ops.protected:
 		total += _max_draw(s.host(id))
 	return total
+
+
+func _decision(s: GameState, h: Dictionary, key: String, cost: float = 0) -> void:
+	h.locked = s.tick + 30
+	s.ops.decisions.push_front({"tick":s.tick,"host":h.id,"key":key,"cost":cost})
+	if s.ops.decisions.size() > 8:
+		s.ops.decisions.pop_back()
+	s.ops.revision += 1
+
+
+func _rules_step(s: GameState) -> void:
+	var a := s.ops
+	var m := compute(s)
+	var percent := 100.0 * float(m.watts) / s.power_limit_w
+	var keys: Array = a.rules.keys()
+	keys.sort_custom(func(x: String,y: String) -> bool: return a.rules[x].priority > a.rules[y].priority if a.rules[x].priority != a.rules[y].priority else x < y)
+	for key in keys:
+		var r: Dictionary = a.rules[key]
+		if key == "eco":
+			r.seconds = int(r.seconds)+1 if percent > float(r.threshold) else 0
+		for h in s.hosts:
+			if s.tick < int(h.get("locked",0)) or not h.work.is_empty():
+				continue
+			if key == "eco" and r.seconds >= 5 and not h.keep and m.hosts[h.id].on and h.profile == "normal":
+				h.profile = "eco"
+				h.auto_eco = true
+				a.eco = true
+				r.seconds = 0
+				_decision(s,h,key)
+				break
+			if key == "wear" and float(h.wear) > float(r.threshold):
+				var cost := service_cost(h)
+				if cost <= float(r.budget) and _apply_service(s,h.id).ok:
+					r.budget -= cost
+					_decision(s,h,key,cost)
+					break
+			if key == "quality" and a.operator and not _busy(s,"operator"):
+				for c in s.contracts:
+					if c.host != h.id or c.has("mig") or c.state != "active":
+						continue
+					c.low = int(c.get("low",0))+1 if float(m.contracts[c.id].quality)*100 < float(r.threshold) else 0
+					if c.low >= 10 and _auto_move(s,c,m):
+						_decision(s,h,key)
+						c.low = 0
+						break
+	if not a.get("eco",false):
+		return
+	a.calm = int(a.get("calm",0))+1 if percent < 75 else 0
+	if a.calm >= 15:
+		for h in s.hosts:
+			if h.get("auto_eco",false) and s.tick >= int(h.locked):
+				h.profile = "normal"
+				if float(compute(s).peak_watts)*100 >= s.power_limit_w * float(a.rules.get("eco",{}).get("threshold",100)):
+					h.profile = "eco"
+					continue
+				h.erase("auto_eco")
+				_decision(s,h,"normal")
+		a.eco = s.hosts.any(func(h: Dictionary) -> bool: return h.get("auto_eco",false))

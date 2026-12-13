@@ -365,6 +365,7 @@ func operations() -> void:
 	var a := s.ops
 	hud._set_head("room", Loc.t("ops.title"))
 	ups_panel(body)
+	rules_panel(body)
 	body.add_child(hud._section(Loc.t("ops.staff")))
 	for role in _content().economy.staff:
 		var title := Loc.t("ops.%s" % role, {"p":_content().economy.staff[role]})
@@ -397,3 +398,33 @@ func ups_panel(body: VBoxContainer) -> void:
 	for h in s.hosts:
 		if not h.get("remote",false):
 			action(body,Loc.t("ops.release" if h.id in s.ops.protected else "ops.assign",{"h":hud.game.host_name(h.id),"w":sim._max_draw(h)}),{"type":"ops","action":"assign","host":h.id})
+
+
+func rules_panel(body: VBoxContainer) -> void:
+	var a := _sim().state.ops
+	body.add_child(hud._section(Loc.t("auto.title")))
+	body.add_child(hud._para(Loc.t("auto.note")))
+	for key in ["eco","wear","quality"]:
+		var rule: Dictionary = a.rules.get(key,{})
+		body.add_child(hud._para(Loc.t("auto.%s" % key)))
+		var row := hud._hbox(4)
+		body.add_child(row)
+		var fields := []
+		for field in ["threshold","priority","budget"]:
+			var n := SpinBox.new()
+			n.min_value = (76 if key == "eco" else 1) if field == "threshold" else (1 if field == "priority" else 0)
+			n.max_value = 100 if field == "threshold" else (9 if field == "priority" else 99999)
+			n.step = 0.01 if field == "budget" else 1.0
+			n.value = float(rule.get(field,90 if field == "threshold" else 1))
+			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(n)
+			fields.append(n)
+		var cmd := {"type":"ops","action":"rule","key":key}
+		body.add_child(hud._btn(Loc.t("auto.save"),"","",func() -> void:
+			hud.game.run(cmd.merged({"threshold":fields[0].value,"priority":fields[1].value,"budget":fields[2].value}))))
+		if not rule.is_empty():
+			action(body,Loc.t("auto.stop"),cmd.merged({"remove":true}))
+	if not a.decisions.is_empty():
+		body.add_child(hud._section(Loc.t("auto.log")))
+		for entry in a.decisions:
+			body.add_child(hud._para(Loc.t("auto.row",{"s":entry.tick,"h":entry.host,"r":Loc.t("auto.%s" % entry.key),"p":Loc.cr(entry.cost)})))
