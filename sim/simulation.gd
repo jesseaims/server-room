@@ -1526,6 +1526,10 @@ func _apply_service(s: GameState, hid: String) -> Dictionary:
 
 
 ## Requisiti della prossima sede: {site, price, clients:{have,need}, reputation:{have,need}, ready}. Vuoto se non esiste.
+func occupied(s: GameState) -> int:
+	return s.racks.filter(func(r: Dictionary) -> bool: return SiteRules.used_units(content, s, r.id) > 0).size()
+
+
 func relocation() -> Dictionary:
 	var to := SiteRules.next_site(content, state)
 	if to.is_empty() or not state.victory:
@@ -1533,11 +1537,14 @@ func relocation() -> Dictionary:
 	var d: Dictionary = content.sites[to]
 	var needs: Dictionary = d["needs"]
 	var active := _active_services(state)
+	var racks := int(content.site_rules.goal_racks) if to == "dc" else 0
+	var have := occupied(state)
 	return {
 		"site": to, "price": float(d["price"]),
 		"clients": {"have": active, "need": int(needs["clients"])},
 		"reputation": {"have": state.reputation, "need": float(needs["reputation"])},
-		"ready": active >= int(needs["clients"]) and state.reputation + EPS >= float(needs["reputation"]),
+		"racks": {"need": racks, "have": have},
+		"ready": have >= racks and active >= int(needs["clients"]) and state.reputation + EPS >= float(needs["reputation"]),
 	}
 
 
@@ -1550,6 +1557,8 @@ func _apply_relocate(s: GameState) -> Dictionary:
 	if to.is_empty() or not s.victory:
 		return _fail("err.invalid")
 	var d: Dictionary = content.sites[to]
+	if to == "dc" and occupied(s) < int(content.site_rules.goal_racks):
+		return _fail("err.needs")
 	if _active_services(s) < int(d["needs"]["clients"]) or s.reputation + EPS < float(d["needs"]["reputation"]):
 		return _fail("err.needs")
 	var price := float(d["price"])
@@ -1575,6 +1584,8 @@ func next_goal() -> Dictionary:
 	var r := relocation()
 	var st := state
 	if not r.is_empty():
+		if int(r.racks.have) < int(r.racks.need):
+			return {"key":"racks", "have":r.racks.have, "need":r.racks.need}
 		if int(r["clients"]["have"]) < int(r["clients"]["need"]):
 			return {"key": "clients", "have": float(r["clients"]["have"]), "need": float(r["clients"]["need"])}
 		if float(r["reputation"]["have"]) + EPS < float(r["reputation"]["need"]):

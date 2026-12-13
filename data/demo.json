@@ -22,6 +22,7 @@
       "needs": { "clients": 0, "reputation": 0 },
       "shop": ["tower_used", "mini_pc", "fan", "ac", "power_level", "net_level"]
     },
+    "dc": {"order": 3, "price": 12000, "ad": 1200, "slots": 24, "power_limit_w": 25000, "base_load_w": 300, "bandwidth_mbps": 1000, "rent": 180, "zones": [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]], "needs": {"clients": 0, "reputation": 45}, "shop": ["rack", "node_standard", "node_archive", "node_compute", "mini_pc", "tower_used", "fan", "ac", "power_level", "net_level"]},
     "hall": {
       "order": 2, "price": 2500, "ad": 600, "slots": 10, "power_limit_w": 5000, "base_load_w": 150, "bandwidth_mbps": 250, "rent": 45,
       "zones": [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]],

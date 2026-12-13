@@ -388,3 +388,24 @@ func test_movable_cooling() -> void:
 	eq(sim.state.balance, balance, "spostamento gratuito")
 	eq(sim.compute().zones[1].cooling, 150.0, "raffredda in B")
 	check(not sim.execute(cmd).ok, "destinazione invariata")
+
+
+static func datacenter(c: Content) -> Simulation:
+	var sim := hall(c, 50000.0)
+	sim.state.reputation = 80
+	for i in 3:
+		sim.execute({"type":"buy","item":"rack","cell":4*i+2 if i < 2 else 8})
+		sim.execute({"type":"buy","item":"node_standard","rack":"r%d" % (i+1)})
+	sim.execute({"type":"relocate"})
+	return sim
+
+
+func test_datacenter() -> void:
+	var sim := hall(content)
+	sim.state.reputation = 80
+	check(not sim.execute({"type":"relocate"}).ok, "rifiuta senza rack")
+	sim = datacenter(content)
+	eq(sim.state.site,"dc","trasloco al datacenter")
+	eq(sim.state.zones.size(),6,"sei zone")
+	eq(sim.occupied(sim.state),3,"tre rack con nodi")
+	eq(sim.state.balance,33500.0,"addebito unico")

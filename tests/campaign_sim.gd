@@ -38,7 +38,7 @@ func run(start: Simulation, seconds: int) -> Dictionary:
 	var after_ad := -1
 	var ads := 0
 	var useful := 0
-	var out := {"garage": -1, "hall": -1, "rack": -1, "racks3": -1, "premium": -1, "buys": 0, "trips": 0, "failed": 0}
+	var out := {"dc": -1, "garage": -1, "hall": -1, "rack": -1, "racks3": -1, "premium": -1, "buys": 0, "trips": 0, "failed": 0}
 	while sim.state.tick - t0 < seconds:
 		if (sim.state.tick - t0) % THINK == 0:
 			for item: String in _think(sim):
@@ -62,6 +62,8 @@ func run(start: Simulation, seconds: int) -> Dictionary:
 		if sim.state.insolvent:
 			break
 		var now := sim.state.tick - t0
+		if sim.state.site == "dc" and out.dc < 0:
+			out.dc = now
 		if int(out["garage"]) < 0 and sim.state.site != "camera":
 			out["garage"] = now
 		if int(out["hall"]) < 0 and sim.state.site == "hall":
@@ -70,7 +72,7 @@ func run(start: Simulation, seconds: int) -> Dictionary:
 			out["rack"] = now
 		if int(out["premium"]) < 0 and sim.state.reputation >= 25.0:
 			out["premium"] = now
-		if int(out["racks3"]) < 0 and sim.state.racks.size() >= 3 and sim.next_goal()["key"] != "racks":
+		if int(out["racks3"]) < 0 and sim.occupied(sim.state) >= 3:
 			out["racks3"] = now
 	out["gap"] = maxi(gap, sim.state.tick - last_buy)
 	out["idle"] = idle_max
@@ -149,13 +151,13 @@ func _think(sim: Simulation) -> Array:
 	elif missed == "net":
 		if bool(sim.execute({"type": "buy", "item": "net_level" if s.site != "camera" else "network_25"}).get("ok", false)):
 			bought.append("rete")
-	elif missed == "room" and s.site == "hall" and float(sim.compute()["peak_watts"]) + 650.0 > s.power_limit_w and sim.buy_block("power_level").is_empty():
+	elif missed == "room" and s.site in ["hall","dc"] and float(sim.compute()["peak_watts"]) + 650.0 > s.power_limit_w and sim.buy_block("power_level").is_empty():
 		if bool(sim.execute({"type": "buy", "item": "power_level"}).get("ok", false)):
 			bought.append("corrente")
 	elif missed == "room":
 		var nodes := s.hosts.filter(func(h: Dictionary) -> bool: return str(h["model"]) == "node_standard").size()
 		var wish: Array = ["mini_pc", "tower_used"]
-		if s.site == "hall":
+		if s.site in ["hall","dc"]:
 			# Dopo i primi nodi conviene risparmiare per quelli da calcolo.
 			wish = ["node_compute", "node_standard"] if nodes < 5 else ["node_compute"]
 			if s.balance > content.item_price("node_compute") and sim.buy_block("node_compute").is_empty() and not _fits(sim, "node_compute"):

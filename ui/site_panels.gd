@@ -269,7 +269,7 @@ func relocation_card() -> Control:
 	v.add_child(top)
 	v.add_child(hud._para(Loc.t("site.%s.desc" % site), 15))
 	v.add_child(hud._para(Loc.t("site.specs", {"s": int(d["slots"]), "w": Loc.watts(float(d["power_limit_w"])), "n": int(d["bandwidth_mbps"]), "r": int(d["rent"])}), 15, UiTheme.TEXT))
-	for key: String in ["clients", "reputation"]:
+	for key: String in ["clients", "racks", "reputation"]:
 		var need := float(r[key]["need"])
 		if need > 0.0:
 			var ok := float(r[key]["have"]) + Simulation.EPS >= need

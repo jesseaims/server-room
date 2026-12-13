@@ -634,5 +634,11 @@
   "zone.compare": "A regime dopo lo spostamento · {a} {t} / {b} {u}",
   "zone.guide": "Ogni zona è indipendente. Ogni 100 W residui aggiungono 4,5 °C. Avviso a 34 °C, CPU al 70% a 38 °C, arresto a 45 °C. Recupero sotto 35 °C.",
   "zone.residual": "Calore residuo",
-  "zone.full": "Nessuna zona libera per lo spostamento."
+  "zone.full": "Nessuna zona libera per lo spostamento.",
+  "site.dc.name": "Datacenter",
+  "site.dc.desc": "Sei zone indipendenti, 24 posti e fibra da 1 Gbps.",
+  "move.new_dc": "Mantieni i rack e le macchine. Controlla le nuove zone prima di aumentare il carico.",
+  "site.need_racks": "Rack occupati · {a} / {b}",
+  "goal.site_dc": "Risparmia {v} per il datacenter",
+  "goal.site_dc_sub": "Pianifica il trasloco negli Acquisti."
 }

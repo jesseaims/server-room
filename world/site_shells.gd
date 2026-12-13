@@ -4,6 +4,19 @@ extends RefCounted
 
 
 static func build(v: RoomView3D, root: Node3D, site: String, tubes: StandardMaterial3D) -> Array:
+	if site == "dc":
+		_walls(v, 10, 7, 2.8, "wall_hall", 1.25)
+		v._box(Vector3(10,0.02,7), 0.003, "tile", Vector3(0,-0.01,0))
+		for z in [-3,-1,1,3]:
+			v._box(Vector3(9.9,0.007,0.14),0.002,"steel_dark",Vector3(0,0,z))
+			v._box(Vector3(9.9,0.008,0.03),0.002,"wall_band",Vector3(0,0,z))
+		for x in [-3.6,-1.2,1.2,3.6]:
+			_tube(v,Vector3(x,2.6,-3.4),2.1,false,tubes)
+			for offset in [-0.08,0.0,0.08]:
+				v._box(Vector3(0.035,2.3,0.035),0.003,"cable_blue",Vector3(x+offset,1.15,-3.43))
+		for z in [-2,0,2]:
+			_tube(v, Vector3(-4.9,2.6,z),1.6,true,tubes)
+		return [Vector3(-2,2.4,-2),Vector3(2,2.4,-2),Vector3(-2,2.4,2),Vector3(2,2.4,2)]
 	return _garage(v, tubes) if site == "garage" else _hall(v, root, tubes)
 
 
