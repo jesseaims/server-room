@@ -686,5 +686,11 @@
   "lab.unlock": "{t} · {p} pt",
   "lab.done": "Programma completato",
   "err.points": "Punti ricerca insufficienti. Aumenta la CPU assegnata.",
-  "offer.in_day": "Stima in un giorno"
+  "offer.in_day": "Stima in un giorno",
+  "err.replica": "Serve una seconda macchina accesa con CPU, RAM, disco e rete sufficienti. Tra sedi serve Continuità II.",
+  "rep.reserve": "Attiva replica automatica",
+  "rep.backup": "Riserva · {h} · subentro in 5 s",
+  "rep.swap": "Trasferisci ora sulla riserva",
+  "rep.remove": "Rimuovi replica",
+  "ev.failover": "{n} passa sulla riserva {h}."
 }

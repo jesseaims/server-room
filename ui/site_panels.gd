@@ -107,7 +107,7 @@ func host_extras(body: VBoxContainer, hid: String) -> void:
 		body.add_child(hud._para(Loc.t("host.relocate_off"), 14, UiTheme.MUTED))
 	if not bool(h["starter"]):
 		var sell := hud._btn(Loc.t("host.sell", {"p": Loc.cr(sim.resale_of(h), 0)}), "DangerButton", "", func() -> void: hud.game.sell(hid))
-		sell.disabled = working or not hosted.is_empty() or sim.state.contracts.any(func(x: Dictionary) -> bool: return str(x["host"]) == hid or str((x.get("mig", {}) as Dictionary).get("to", "")) == hid)
+		sell.disabled = working or not hosted.is_empty() or sim.state.contracts.any(func(x: Dictionary) -> bool: return x.get("standby","") == hid or str(x["host"]) == hid or str((x.get("mig", {}) as Dictionary).get("to", "")) == hid)
 		body.add_child(sell)
 		if sell.disabled:
 			body.add_child(hud._para(Loc.t("host.sell_busy"), 14, UiTheme.MUTED))

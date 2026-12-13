@@ -59,6 +59,16 @@ func compute(s: GameState = null) -> Dictionary:
 			if powered[hid]:
 				hm["net_req"] = float(hm["net_req"]) + net
 				net_demand += net
+		if c.has("standby"):
+			var backup: Dictionary = hosts_m[c.standby]
+			backup.disk_used += float(svc.disk)
+			backup.ram_used += float(svc.ram)
+			if c.state == "active":
+				backup.cpu_req += float(svc.cpu)*0.1
+				backup.cpu_peak += float(svc.cpu)*0.1
+				if powered[c.standby]:
+					backup.net_req += float(svc.net)*traffic*0.1
+					net_demand += float(svc.net)*traffic*0.1
 	var fnet := 1.0 if net_demand <= 0.0 else minf(1.0, s.bandwidth_mbps / net_demand)
 	var place := SiteRules.site(content, s)
 	var cooling_w := 0.0
@@ -555,12 +565,12 @@ func _make_offer(s: GameState) -> Dictionary:
 	return offer
 
 
-## La categoria critica richiede una replica, che in questa versione non esiste ancora.
+## Le offerte critiche richiedono Continuità I e una riserva alla firma.
 func tier_unlocked(s: GameState, tier: String) -> bool:
 	if tier == "job":
 		return true
 	var tr: Dictionary = content.board["tiers"][tier]
-	return s.reputation + EPS >= float(tr["reputation"]) and not bool(tr.get("requires_replica", false))
+	return s.reputation + EPS >= float(tr["reputation"]) and (not bool(tr.get("requires_replica", false)) or int(s.ops.continuity) >= 1)
 
 
 ## L'offerta è rispettabile nella sede attuale da sola, con al massimo un acquisto.
@@ -689,6 +699,14 @@ func step() -> void:
 		_log(state, "first_credit", {"amount": delta})
 	_step_heat(state, m)
 	_step_contracts(state, m)
+	if state.ops.continuity > 0:
+		for c in state.contracts:
+			if not c.has("standby") or c.state != "active" or c.has("mig"):
+				continue
+			c.down = 0 if m.hosts[c.host].on else int(c.get("down",0)) + 1
+			if c.down >= 5 and m.hosts[c.standby].on:
+				_swap(c)
+				_log(state,"failover",{"host":c.host,"offer":c.offer})
 	state.history.append(state.balance)
 	while state.history.size() > GameState.HISTORY_LEN:
 		state.history.pop_front()
@@ -937,6 +955,7 @@ func _step_sla(s: GameState, c: Dictionary, all: Array, q: float) -> void:
 		_log(s, "block_ok", {"offer": c["offer"], "quality": avg, "rep": gain})
 	else:
 		c["fails"] = int(c["fails"]) + 1
+		c.failed_day = true
 		s.stats["blocks_failed"] = int(s.stats["blocks_failed"]) + 1
 		_reputation(s, -float(rules["block_fail"]))
 		var paid := _charge(s, penalty_of(c))
@@ -947,6 +966,10 @@ func _step_sla(s: GameState, c: Dictionary, all: Array, q: float) -> void:
 			return
 	if int(c["blocks"]) < int(c["days"]):
 		return
+	if c.tier == "critical" and c.fails == 0 and not c.get("failed_day",false):
+		s.ops.completed = int(s.ops.get("completed",0)) + 1
+		s.ops.revision += 1
+	c.erase("failed_day")
 	if str(c["tier"]) == "premium" and int(c["fails"]) == 0:
 		s.stats["premium_done"] = int(s.stats["premium_done"]) + 1
 	if bool(c["renew"]):
@@ -1161,8 +1184,15 @@ func _apply(s: GameState, cmd: Dictionary) -> Dictionary:
 			var target: String = str(cmd.get("host", ""))
 			if s.host(target).is_empty():
 				return _fail("err.host_unknown")
+			if c.has("standby") and target == c.standby and not c.has("mig"):
+				if not compute(s).hosts[target].on:
+					return _fail("err.replica")
+				_swap(c)
+				return {"ok":true,"host":target}
 			if str(c["host"]) == target or c.has("mig"):
 				return _fail("err.same_state")
+			if c.has("standby") and s.ops.continuity < 2 and is_remote(s,target) != is_remote(s,c.standby):
+				return _fail("err.replica")
 			if bool(s.host(target)["broken"]):
 				return _fail("err.broken")
 			var err := _fit_error(s, target, str(c["service"]), str(c["state"]) == "active", str(c["id"]))
@@ -1244,6 +1274,9 @@ func _apply_sign(s: GameState, offer_id: String, host_id: String, log_it: bool =
 			c.merge({"days": int(o["days"]), "required": float(o["required"]), "q_sum": 0.0, "q_ticks": 0, "blocks": 0, "fails": 0, "renew": false})
 		s.board.erase(o)
 	s.contracts.append(c)
+	if c.get("tier","") == "critical":
+		if not tier_unlocked(s,"critical") or not reserve(s,c):
+			return _fail("err.replica")
 	if not s.clock_started:
 		s.clock_started = true
 		s.speed = 1
@@ -1480,7 +1513,7 @@ func _apply_sell(s: GameState, id: String) -> Dictionary:
 		if bool(s.host(id)["starter"]):
 			return _fail("err.keepsake")
 		for c in s.contracts:
-			if str(c["host"]) == id or str((c.get("mig", {}) as Dictionary).get("to", "")) == id:
+			if c.get("standby","") == id or str(c["host"]) == id or str((c.get("mig", {}) as Dictionary).get("to", "")) == id:
 				return _fail("err.has_data")
 		if not (s.host(id)["work"] as Dictionary).is_empty():
 			return _fail("err.working")
@@ -1651,12 +1684,12 @@ func _fit_error(s: GameState, host_id: String, service: String, needs_ram: bool,
 	var disk := 0.0
 	for c in s.contracts:
 		# Uno spostamento in corso occupa già il posto di arrivo.
-		var here := str(c["host"]) == host_id or str((c.get("mig", {}) as Dictionary).get("to", "")) == host_id
+		var here: bool = c.get("standby","") == host_id or str(c["host"]) == host_id or str((c.get("mig", {}) as Dictionary).get("to", "")) == host_id
 		if not here or str(c["id"]) == exclude:
 			continue
 		var cs: Dictionary = content.services[str(c["service"])]
 		disk += float(cs["disk"])
-		if str(c["state"]) == "active":
+		if str(c["state"]) == "active" or c.get("standby","") == host_id:
 			ram += float(cs["ram"])
 	if needs_ram and ram + float(svc["ram"]) > SiteRules.ram_of(content, h) + EPS:
 		return "err.ram"
@@ -1906,6 +1939,15 @@ func _operations(s: GameState, cmd: Dictionary) -> Dictionary:
 				a.protected.append(h.id)
 			else:
 				return _fail("err.ups")
+		"replica":
+			var c := s.contract(str(cmd.get("contract","")))
+			if c.is_empty() or is_job(c) or c.has("mig") or s.ops.continuity < 1:
+				return _fail("err.replica")
+			if cmd.get("remove",false) and c.get("tier","") != "critical":
+				c.erase("standby")
+				c.erase("down")
+			elif not reserve(s,c,str(cmd.get("host",""))):
+				return _fail("err.replica")
 		"rule":
 			var key := str(cmd.get("key",""))
 			if key not in ["eco","wear","quality"]:
@@ -1994,7 +2036,7 @@ func _auto_move(s: GameState, c: Dictionary, m: Dictionary) -> bool:
 	for h in s.hosts:
 		var x: Dictionary = m.hosts[h.id]
 		var free := float(x.cpu_cap) - float(x.cpu_req) - float(content.services[c.service].cpu)
-		if h.id != c.host and s.tick >= int(h.get("locked",0)) and x.on and free > headroom and free >= 0 and _fit_error(s,h.id,c.service,true,c.id).is_empty():
+		if h.id != c.get("standby","") and h.id != c.host and s.tick >= int(h.get("locked",0)) and x.on and free > headroom and free >= 0 and _fit_error(s,h.id,c.service,true,c.id).is_empty():
 			headroom = free
 			best = h.id
 	if best.is_empty():
@@ -2085,3 +2127,40 @@ func _rules_step(s: GameState) -> void:
 				h.erase("auto_eco")
 				_decision(s,h,"normal")
 		a.eco = s.hosts.any(func(h: Dictionary) -> bool: return h.get("auto_eco",false))
+
+
+func is_remote(s: GameState, hid: String) -> bool:
+	return bool(s.host(hid).get("remote",false))
+
+
+func _swap(c: Dictionary) -> void:
+	var primary := str(c.host)
+	c.host = c.standby
+	c.standby = primary
+	c.down = 0
+
+
+func reserve(s: GameState, c: Dictionary, requested: String = "") -> bool:
+	var original := str(c.get("standby",""))
+	c.erase("standby")
+	var m := compute(s)
+	for h in s.hosts:
+		if h.id == c.host or (requested != "" and requested != h.id) or not m.hosts[h.id].on:
+			continue
+		if s.ops.continuity < 2 and is_remote(s,c.host) != is_remote(s,h.id):
+			continue
+		if not _fit_error(s,h.id,c.service,true,c.id).is_empty():
+			continue
+		var b: Dictionary = m.hosts[h.id]
+		var svc: Dictionary = content.services[c.service]
+		if float(b.cpu_req)+float(svc.cpu) > float(b.cpu_cap)+EPS:
+			continue
+		c.standby = h.id
+		c.down = 0
+		var after := compute(s)
+		if after.contracts[c.id].quality >= 0.995 and after.fnet >= 0.995 and not after.overload:
+			return true
+		c.erase("standby")
+	if original != "":
+		c.standby = original
+	return false

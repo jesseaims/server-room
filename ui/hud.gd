@@ -1766,6 +1766,15 @@ func _contract_card(c: Dictionary, _m: Dictionary) -> Control:
 
 ## Spostamento: un pulsante con due PC, due frecce e un pulsante quando le macchine sono molte.
 func _move_controls(row: VBoxContainer, c: Dictionary) -> void:
+	if game.sim.state.ops.continuity > 0 and not c.has("mig") and not game.sim.is_job(c):
+		var cmd := {"type":"ops","action":"replica","contract":c.id}
+		if c.has("standby"):
+			row.add_child(_para(Loc.t("rep.backup",{"h":game.host_name(c.standby)})))
+			sites.action(row,Loc.t("rep.swap"),{"type":"move","contract":c.id,"host":c.standby})
+			if c.get("tier","") != "critical":
+				sites.action(row,Loc.t("rep.remove"),cmd.merged({"remove":true}))
+		else:
+			sites.action(row,Loc.t("rep.reserve"),cmd)
 	var sim: Simulation = game.sim
 	var cid := str(c["id"])
 	var hid := str(c["host"])
@@ -1863,6 +1872,9 @@ func _offer_card(o: Dictionary, m: Dictionary) -> Control:
 			_offer_expiry(v, o)
 		return sh[0]
 	var a: Dictionary = pv["after"]
+	if o.get("tier","") == "critical" and pv.has("state_after"):
+		var signed: Dictionary = pv.state_after.contracts.back()
+		v.add_child(_para(Loc.t("rep.backup",{"h":game.host_name(signed.standby)})))
 	var over := bool(a["overload"])
 	v.add_child(_kv(Loc.t("hud.power"), "%s / %s" % [Loc.num(a["watts"]), Loc.watts(a["limit"])], UiTheme.FAULT if over else UiTheme.TEXT))
 	v.add_child(_kv(Loc.t("hud.network"), "%s / %s Mbps" % [Loc.num(a["net_used"]), Loc.num(a["net_cap"])], UiTheme.WARN if float(a["net_used"]) > float(a["net_cap"]) + 0.001 else UiTheme.TEXT))

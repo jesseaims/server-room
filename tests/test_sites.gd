@@ -503,3 +503,30 @@ func test_research() -> void:
 				break
 	eq(s.ops.research,0,"arresto ricerca")
 	eq(sim.service_time(s.host("h2")),8,"tempo dimezzato")
+
+
+func test_replica() -> void:
+	var sim := datacenter(content)
+	var s := sim.state
+	s.ops.continuity = 1
+	var o := {"id":"forum_1#987","tier":"critical","service":"forum","days":3,"required":0.995,"pay":64.0,"expires":600,"pinned":false}
+	s.board.append(o)
+	var cmd := {"type":"sign","host":"h3","offer":o.id}
+	for h in s.hosts:
+		h.on = h.id == "h3"
+	check(not sim.execute(cmd).ok,"rifiuta senza riserva")
+	s.host("h4").on = true
+	ok(sim,cmd)
+	var c: Dictionary = s.contracts.back()
+	var m := sim.compute()
+	near(m.hosts.h4.cpu_req,0.2,"CPU di riserva")
+	eq(m.hosts.h4.ram_used,4.0,"RAM riservata")
+	s.host("h3").on = false
+	steps(sim,4)
+	eq(c.host,"h3","nessun passaggio anticipato")
+	sim.step()
+	eq(c.host,"h4","passaggio a 5 secondi")
+	eq(sim.compute().revenue,64.0,"ricavo singolo")
+	s.host("h3").on = true
+	ok(sim,{"type":"move","contract":c.id,"host":"h3"})
+	eq(s.contracts.back().standby,"h4","rientro manuale")
